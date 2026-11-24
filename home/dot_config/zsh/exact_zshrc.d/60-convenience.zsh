@@ -1,10 +1,7 @@
 # Directory shortcuts, as zsh named directories
 hash -d dev=~/dev
 hash -d mbox=$MOTHERBOX_ROOT
-hash -d inbox=~/Documents/000_Inbox
-hash -d icloud=~/iCloud
-hash -d iCloud=~/iCloud # Both cases for convenience.
-hash -d nlp=~/dev/neat-little-package
+hash -d inbox=~'/Documents/000. Inbox'
 hash -d memex=~/Notes/Memex
 
 # Shell convenience.
