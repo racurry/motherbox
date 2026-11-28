@@ -5,11 +5,10 @@
 # ///
 """Manage project-level Claude Code settings: feature flags, claude.ai connectors, plugins.
 
-Flags and connector denials live in .claude/settings.json at the git root (or
-the current directory outside a repo), or .claude/settings.local.json with
---local. Only the flags and connectors listed below are touched; everything
-else in the file is preserved. Plugins are switched through `claude plugin`,
-always at local scope.
+Flags and connector denials live in .claude/settings.local.json by default
+or .claude/settings.json with --project. Both paths are relative to the git
+root (or the current directory outside a repo). Changes are limited to the
+listed flags and connectors. Plugins use `claude plugin` at local scope.
 """
 
 import argparse
@@ -93,14 +92,15 @@ MARKETPLACES = {
 }
 ENABLED = "enabledPlugins"
 
-USAGE = "clod [--local] [command]"
+USAGE = "clod [--local | --project] [command]"
 HELP = f"""\
 usage: {USAGE}
 
 Manage Claude Code flags, claude.ai connectors, and plugins for this project.
-Flags and connectors are written to .claude/settings.json at the git root.
+Settings paths are relative to the git root or, outside a repo, the current directory.
 
-  --local                  write .claude/settings.local.json instead
+  --local                  use .claude/settings.local.json (default)
+  --project                use .claude/settings.json
 
 flags:
   (no command)             interactive picker; flag table when piped
@@ -676,9 +676,10 @@ def cmd_pick(path: Path) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    # --local is accepted before or after the command.
+    # Scope flags are accepted before or after the command.
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--local", action="store_true", default=argparse.SUPPRESS)
+    for scope in ("--local", "--project"):
+        common.add_argument(scope, action="store_true", default=argparse.SUPPRESS)
     parser = argparse.ArgumentParser(
         prog="clod", usage=USAGE, add_help=False, parents=[common]
     )
@@ -712,11 +713,14 @@ def main() -> int:
         print(HELP, end="")
         return 0
     args = parser.parse_args()
+    project = getattr(args, "project", False)
+    if project and getattr(args, "local", False):
+        parser.error("--local and --project cannot be used together")
     if args.command == "help":
         print(HELP, end="")
         return 0
 
-    local = getattr(args, "local", False)
+    local = not project
     try:
         if args.command == "check":
             return cmd_check()
