@@ -9,6 +9,9 @@ Flags and connector denials live in .claude/settings.local.json by default
 or .claude/settings.json with --project. Both paths are relative to the git
 root (or the current directory outside a repo). Changes are limited to the
 listed flags and connectors. Plugins use `claude plugin` at local scope.
+
+The claude.ai connector list is read from ~/.config/motherbox/clod/connectors.json,
+which `clod sync` writes from `claude mcp list`.
 """
 
 import argparse
@@ -45,40 +48,14 @@ INIT_FLAGS = {
     "syncClaudeAiSkills": True,
 }
 
-# claude.ai connectors, as reported by `claude mcp list` run outside any
-# project. Add a line here when a connector is added on claude.ai.
-CONNECTORS = {
-    "Carta": "https://mcp.app.carta.com/mcp",
-    "Claude Docs": "https://api.anthropic.com/v1/pages/mcp",
-    "CloudFlare": "https://mcp.cloudflare.com/mcp",
-    "Gmail": "https://gmailmcp.googleapis.com/mcp/v1",
-    "Google Calendar": "https://calendarmcp.googleapis.com/mcp/v1",
-    "Google Docs": "https://docsmcp.googleapis.com/mcp/v1",
-    "Google Drive": "https://drivemcp.googleapis.com/mcp/v1",
-    "Google Sheets": "https://sheetsmcp.googleapis.com/mcp/v1",
-    "Google Slides": "https://slidesmcp.googleapis.com/mcp/v1",
-    "HealthEx": "https://api.healthex.io/mcp",
-    "Home Assistant": "https://rlbeszpjipy8n6rsqsf700qlgijzdkv1.ui.nabu.casa/api/mcp",
-    "Linear": "https://mcp.linear.app/mcp",
-    "Memex": "https://notemesh-production-dd85.up.railway.app/api/mcp",
-    "Mermaid Chart": "https://chatgpt.mermaid.ai/anthropic/mcp",
-    "n8n": "https://sadly.app.n8n.cloud/mcp-server/http",
-    "Notion": "https://mcp.notion.com/mcp",
-    "Photon": "https://mcp.photon.codes/mcp",
-    "Readwise": "https://mcp2.readwise.io/mcp",
-    "Sad World": "https://mcp.sadly.online/mcp",
-    "Slack": "https://mcp.slack.com/mcp",
-    "Spotify": "https://mcp-gateway-external-pilot.spotify.net/mcp",
-    "Superhuman Docs": "https://docs.superhuman.com/apis/mcp",
-    "Superhuman Mail": "https://mcp.mail.superhuman.com/mcp",
-    "Todoist": "https://ai.todoist.net/mcp",
-    "Todoist Automations": "https://ai.todoist.net/mcp/automations",
-    "draw.io": "https://mcp.draw.io/mcp",
-}
+# claude.ai connectors by name, as {name: url}. Filled by use_connectors() from
+# the file `clod sync` writes.
+CACHE = Path.home() / ".config" / "motherbox" / "clod" / "connectors.json"
+CONNECTORS: dict[str, str] = {}
+NAMES: list[str] = []
+NAME_WIDTH = 0
+PAGES: list[tuple] = []
 DENIED = "deniedMcpServers"
-
-NAMES = sorted(CONNECTORS, key=str.lower)
-NAME_WIDTH = max(len(n) for n in NAMES)
 
 # Plugins `clod plug` can switch, by short name, as plugin@marketplace.
 PLUGINS = {
@@ -110,10 +87,14 @@ flags:
   unset <flag>             remove a flag so the user-level default applies
 
 connectors:
-  connectors [--json]      print every claude.ai connector as allowed or denied
+  connectors [--json]      print every claude.ai connector as allowed or denied,
+                           with the scope that denies it when that is another file
   deny <name>...|all       deny connectors in this project
   allow <name>...|all      allow them again
-  check                    compare clod's connector list with `claude mcp list`
+  sync                     refresh clod's connector list from `claude mcp list`
+  prune                    remove denials of connectors that are no longer on
+                           claude.ai, from both project files or the one given
+                           by --local or --project
 
 both:
   init                     standard flags, every connector allowed
@@ -243,6 +224,58 @@ def denied_connectors(data: dict) -> set[str]:
     return {name for entry in data.get(DENIED, []) if (name := connector_of(entry))}
 
 
+def stale_label(entry) -> str | None:
+    """Label of a deniedMcpServers entry that denies a connector no longer on claude.ai."""
+    if not isinstance(entry, dict) or len(entry) != 1 or connector_of(entry):
+        return None
+    name, url = entry.get("serverName"), entry.get("serverUrl")
+    if isinstance(name, str) and name.startswith("claude.ai "):
+        return name
+    # clod writes its denials as exact URLs; wildcard patterns are someone else's.
+    if isinstance(url, str) and "*" not in url:
+        return url
+    return None
+
+
+def stale_denials(data: dict) -> list[str]:
+    return [label for entry in data.get(DENIED, []) if (label := stale_label(entry))]
+
+
+def project_files(root: Path) -> list[Path]:
+    return [root / ".claude" / "settings.json", root / ".claude" / "settings.local.json"]
+
+
+def denied_elsewhere(path: Path) -> dict[str, str]:
+    """Connectors turned off for this project outside `path`, as {name: reason}."""
+    root = path.parent.parent
+    project, local = project_files(root)
+    scopes = [
+        ("user", Path.home() / ".claude" / "settings.json"),
+        ("project", project),
+        ("local", local),
+    ]
+    found: dict[str, str] = {}
+    for label, other in scopes:
+        if other == path:
+            continue
+        try:
+            names = denied_connectors(load(other))
+        except ClodError:
+            continue
+        for name in names:
+            found.setdefault(name, f"denied ({label})")
+    # /mcp records its per-project toggles in ~/.claude.json.
+    try:
+        projects = json.loads((Path.home() / ".claude.json").read_text())["projects"]
+        off = projects[str(root)]["disabledMcpServers"]
+    except (OSError, ValueError, KeyError, TypeError):
+        off = []
+    for name in NAMES:
+        if f"claude.ai {name}" in off:
+            found.setdefault(name, "off (/mcp)")
+    return found
+
+
 def set_connectors(data: dict, wanted: dict[str, bool]) -> None:
     """Deny (True) or allow (False) each named connector; keep every other entry."""
     already = denied_connectors(data)
@@ -321,11 +354,21 @@ def cmd_write(path: Path, name: str, value) -> int:
 
 def cmd_connectors(path: Path, as_json: bool) -> int:
     denied = denied_connectors(load(path))
+    elsewhere = denied_elsewhere(path)
+    states = {
+        n: "denied" if n in denied else elsewhere.get(n, "allowed") for n in NAMES
+    }
     if as_json:
-        print(json.dumps({n: show_denied(n in denied) for n in NAMES}, indent=2))
-    else:
-        for name in NAMES:
-            print(f"{name:<{NAME_WIDTH}}  {show_denied(name in denied)}")
+        print(json.dumps(states, indent=2))
+        return 0
+    for name, state in states.items():
+        print(f"{name:<{NAME_WIDTH}}  {state}")
+    for file in project_files(path.parent.parent):
+        stale = stale_denials(load(file))
+        if stale:
+            print(f"\nno longer on claude.ai, still denied in {display_path(file)} (`clod prune` removes):")
+            for label in stale:
+                print(f"  {label}")
     return 0
 
 
@@ -340,13 +383,17 @@ def cmd_toggle(path: Path, names: list[str], deny: bool) -> int:
     for name in chosen:
         if name not in changes:
             print(f"{name} already {show_denied(deny)}")
-    if not changes:
-        return 0
-    set_connectors(data, {name: deny for name in changes})
-    save(path, data)
-    for name in changes:
-        print(f"{name} {show_denied(deny)}")
-    print(f"Saved {display_path(path)}")
+    if changes:
+        set_connectors(data, {name: deny for name in changes})
+        save(path, data)
+        for name in changes:
+            print(f"{name} {show_denied(deny)}")
+        print(f"Saved {display_path(path)}")
+    if not deny:
+        elsewhere = denied_elsewhere(path)
+        for name in chosen:
+            if name in elsewhere:
+                print(f"{name} is still {elsewhere[name]}")
     return 0
 
 
@@ -380,6 +427,9 @@ def cmd_status(path: Path, local: bool) -> int:
         local_data = load(local_path)
         if any(f in local_data for f in FLAGS) or denied_connectors(local_data):
             print(f"{local_path.name}: {summary(local_data)}")
+    stale = sum(len(stale_denials(load(f))) for f in project_files(path.parent.parent))
+    if stale:
+        print(f"{stale} denied connectors are no longer on claude.ai; `clod prune` removes them")
     return 0
 
 
@@ -444,10 +494,11 @@ def cmd_plug_marketplaces(root: Path) -> int:
     return 1 if failed else 0
 
 
-def cmd_check() -> int:
+def discover() -> dict[str, str]:
+    """Ask claude for the claude.ai connectors, as {name: url}."""
     print("Asking claude for its connectors (about 15 seconds)...", file=sys.stderr)
     # An empty directory has no project settings, so nothing is denied or hidden.
-    with tempfile.TemporaryDirectory(prefix="clod-check-") as empty:
+    with tempfile.TemporaryDirectory(prefix="clod-sync-") as empty:
         try:
             result = subprocess.run(
                 ["claude", "mcp", "list"],
@@ -466,28 +517,75 @@ def cmd_check() -> int:
             "`claude mcp list` reported no claude.ai connectors; check that claude "
             "is signed in and disableClaudeAiConnectors is not true in ~/.claude/settings.json"
         )
+    return dict(sorted(live.items(), key=lambda item: item[0].lower()))
 
-    added = {n: u for n, u in live.items() if n not in CONNECTORS}
-    gone = [n for n in CONNECTORS if n not in live]
-    moved = {n: u for n, u in live.items() if n in CONNECTORS and CONNECTORS[n] != u}
-    if not (added or gone or moved):
-        print(f"All {len(live)} claude.ai connectors match this script")
+
+def read_cache() -> dict[str, str] | None:
+    if not CACHE.exists():
+        return None
+    try:
+        cached = json.loads(CACHE.read_text())
+    except json.JSONDecodeError:
+        cached = None
+    if not isinstance(cached, dict) or not cached:
+        raise ClodError(f"{CACHE} is not a connector list; run `clod sync`")
+    return cached
+
+
+def use_connectors() -> None:
+    """Load the connector list, fetching it first on a machine that has none."""
+    global NAMES, NAME_WIDTH
+    cached = read_cache()
+    if cached is None:
+        cached = discover()
+        save(CACHE, cached)
+    CONNECTORS.update(cached)
+    NAMES = sorted(CONNECTORS, key=str.lower)
+    NAME_WIDTH = max(len(n) for n in NAMES)
+    PAGES[:] = [("Flags", FLAGS, WIDTH), ("Connectors", NAMES, NAME_WIDTH)]
+
+
+def cmd_sync() -> int:
+    try:
+        old = read_cache()
+    except ClodError:
+        old = None
+    live = discover()
+    save(CACHE, live)
+    if old is None:
+        print(f"{len(live)} connectors saved to {CACHE}")
         return 0
-    script = Path(__file__).resolve()
-    if added:
-        print(f"On claude.ai but not in {script.name} (enabled in every project). Add to CONNECTORS:")
-        for name, url in sorted(added.items(), key=lambda item: item[0].lower()):
-            print(f"    {json.dumps(name)}: {json.dumps(url)},")
-    if moved:
-        print("URL differs from this script. Replace in CONNECTORS:")
-        for name, url in moved.items():
-            print(f"    {json.dumps(name)}: {json.dumps(url)},")
-    if gone:
-        print("In this script but no longer on claude.ai. Remove from CONNECTORS:")
-        for name in gone:
-            print(f"    {name}")
-    print(f"Edit {script}")
-    return 1
+    lines = [f"+ {n}" for n in live if n not in old]
+    lines += [f"- {n}" for n in old if n not in live]
+    lines += [f"~ {n}  {live[n]}" for n in live if n in old and old[n] != live[n]]
+    if not lines:
+        print(f"No changes; {len(live)} connectors")
+        return 0
+    print("\n".join(lines))
+    print(f"{len(live)} connectors saved to {CACHE}")
+    return 0
+
+
+def cmd_prune(files: list[Path]) -> int:
+    pruned = False
+    for file in files:
+        data = load(file)
+        stale = stale_denials(data)
+        if not stale:
+            continue
+        pruned = True
+        entries = [e for e in data[DENIED] if not stale_label(e)]
+        if entries:
+            data[DENIED] = entries
+        else:
+            del data[DENIED]
+        save(file, data)
+        print(f"{display_path(file)}:")
+        for label in stale:
+            print(f"  removed {label}")
+    if not pruned:
+        print("Nothing to prune")
+    return 0
 
 
 # --- interactive picker ----------------------------------------------------
@@ -495,7 +593,6 @@ def cmd_check() -> int:
 BOLD, DIM, RESET = "\033[1m", "\033[2m", "\033[0m"
 GREEN, RED = "\033[32m", "\033[31m"
 FLAG_CYCLE = [UNSET, True, False]
-PAGES = [("Flags", FLAGS, WIDTH), ("Connectors", NAMES, NAME_WIDTH)]
 KEYS = {
     b"k": "up",
     b"j": "down",
@@ -528,6 +625,7 @@ def same(a, b) -> bool:
 class Picker:
     def __init__(self, path: Path, data: dict):
         self.path = path
+        self.elsewhere = denied_elsewhere(path)
         self.original = [flag_values(data), connector_values(data)]
         self.values = [dict(page) for page in self.original]
         self.page = 0
@@ -562,6 +660,8 @@ class Picker:
     def cell(self, key: str) -> str:
         value = self.values[self.page][key]
         if self.page == 1:
+            if not value and key in self.elsewhere:
+                return f"{DIM}{self.elsewhere[key]}{RESET}"
             return f"{RED if value else GREEN}{show_denied(value)}{RESET}"
         color = DIM if value is UNSET else GREEN if value is True else RED
         return f"{color}{show(value)}{RESET}"
@@ -702,7 +802,8 @@ def build_parser() -> argparse.ArgumentParser:
     plug = command("plug")
     plug.add_argument("action", nargs="?", choices=["on", "off", "marketplaces"])
     plug.add_argument("name", nargs="?")
-    command("check")
+    command("sync")
+    command("prune")
     command("help")
     return parser
 
@@ -722,8 +823,8 @@ def main() -> int:
 
     local = not project
     try:
-        if args.command == "check":
-            return cmd_check()
+        if args.command == "sync":
+            return cmd_sync()
         path = settings_path(local)
         if args.command == "plug":
             root = path.parent.parent
@@ -734,8 +835,6 @@ def main() -> int:
             if args.name is None:
                 raise ClodError(f"usage: clod plug {args.action} <{'|'.join(PLUGINS)}>")
             return cmd_plug(root, args.name, args.action == "on")
-        if args.command == "status":
-            return cmd_status(path, local)
         if args.command == "list":
             return cmd_list(path, args.json)
         if args.command == "get":
@@ -744,6 +843,12 @@ def main() -> int:
             return cmd_write(path, args.flag, args.value == "true")
         if args.command == "unset":
             return cmd_write(path, args.flag, UNSET)
+        use_connectors()
+        if args.command == "prune":
+            scoped = hasattr(args, "local") or hasattr(args, "project")
+            return cmd_prune([path] if scoped else project_files(path.parent.parent))
+        if args.command == "status":
+            return cmd_status(path, local)
         if args.command == "connectors":
             return cmd_connectors(path, args.json)
         if args.command in ("deny", "allow"):

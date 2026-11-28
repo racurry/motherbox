@@ -26,7 +26,8 @@ clod init isolate                              # Write the opposite flags and de
 clod --local init isolate                      # Explicitly use .claude/settings.local.json
 clod --project init isolate                    # Use the shared .claude/settings.json
 clod status                                    # One-line summary of this project's flags and connectors
-clod check                                     # Compare clod's connector list with `claude mcp list`
+clod sync                                      # Refresh clod's connector list from `claude mcp list`
+clod prune                                     # Remove denials of connectors no longer on claude.ai
 clod plug                                      # Show which of clod's plugins are on in this project
 clod plug on pocock                            # Install and enable a plugin at local scope
 clod plug off pocock                           # Disable it again
