@@ -23,9 +23,9 @@
       "serverName": "claude.ai TickTick"
     }
   ],
-  "disableArtifact": false,
   "disableBundledSkills": false,
   "disableWorkflows": false,
   "disableRemoteControl": false,
-  "syncClaudeAiSkills": true
+  "syncClaudeAiSkills": true,
+  "enableArtifact": true
 }

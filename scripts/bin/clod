@@ -28,7 +28,7 @@ import tty
 from pathlib import Path
 
 FLAGS = [
-    "disableArtifact",
+    "enableArtifact",
     "disableBundledSkills",
     "disableWorkflows",
     "disableClaudeAiConnectors",
@@ -40,12 +40,26 @@ UNSET = object()
 
 # Flag values written by `clod init`. `clod init isolate` writes the opposite.
 INIT_FLAGS = {
-    "disableArtifact": False,
+    "enableArtifact": True,
     "disableBundledSkills": False,
     "disableWorkflows": False,
     "disableClaudeAiConnectors": False,
     "disableRemoteControl": False,
     "syncClaudeAiSkills": True,
+}
+
+SCOPES = ("user", "project", "local")
+USER_SETTINGS = Path.home() / ".claude" / "settings.json"
+
+# Flags where only the value that turns the feature off does anything, mapped
+# to the scopes that honor it: set in any of them, the feature is off, and the
+# other value is the same as unset. The remaining flags follow precedence, with
+# local over project over user.
+ONE_WAY = {
+    "enableArtifact": SCOPES,
+    "disableWorkflows": SCOPES,
+    "disableClaudeAiConnectors": SCOPES,
+    "syncClaudeAiSkills": ("user", "local"),
 }
 
 # claude.ai connectors by name, as {name: url}. Filled by use_connectors() from
@@ -80,7 +94,8 @@ Settings paths are relative to the git root or, outside a repo, the current dire
   --project                use .claude/settings.json
 
 flags:
-  (no command)             interactive picker; flag table when piped
+  (no command)             interactive picker over the project and local
+                           files; flag table when piped
   list [--json]            print every flag
   get <flag>               print true, false, or unset
   set <flag> <true|false>  write a flag
@@ -115,10 +130,15 @@ plugin names:
 
 Flags and connectors match on any unambiguous, case-insensitive fragment:
 `clod set workflows true`, `clod deny slack linear`. Flag values are literal,
-so a `disable*` flag turns its feature off when true.
+so a `disable*` flag turns its feature off when true and an `enable*` flag
+turns it off when false.
 
-picker keys: up/down move, tab switches tabs, space changes a row, enter
-saves, q cancels. The first row of each tab applies an `init` preset.
+The picker edits the project and local files side by side, next to the
+user-level value and the result of combining all three. Most flags can only
+turn a feature off: `off` in any file wins and nothing turns it back on.
+
+picker keys: up/down and left/right move, tab switches tabs, space changes a
+cell, enter saves, q cancels. The first row of each tab sets a whole column.
 """
 
 class ClodError(Exception):
@@ -204,6 +224,9 @@ def show_denied(denied: bool) -> str:
 
 
 def set_flag(data: dict, flag: str, value) -> None:
+    if flag == "enableArtifact":
+        # The deprecated spelling still turns artifacts off when true.
+        data.pop("disableArtifact", None)
     if value is UNSET:
         data.pop(flag, None)
     else:
@@ -264,16 +287,41 @@ def denied_elsewhere(path: Path) -> dict[str, str]:
             continue
         for name in names:
             found.setdefault(name, f"denied ({label})")
-    # /mcp records its per-project toggles in ~/.claude.json.
+    for name in mcp_off(root):
+        found.setdefault(name, "off (/mcp)")
+    return found
+
+
+def mcp_off(root: Path) -> set[str]:
+    """Connectors switched off for this project in /mcp, which records them in ~/.claude.json."""
     try:
         projects = json.loads((Path.home() / ".claude.json").read_text())["projects"]
         off = projects[str(root)]["disabledMcpServers"]
     except (OSError, ValueError, KeyError, TypeError):
-        off = []
-    for name in NAMES:
-        if f"claude.ai {name}" in off:
-            found.setdefault(name, "off (/mcp)")
-    return found
+        return set()
+    return {name for name in NAMES if f"claude.ai {name}" in off}
+
+
+def off_value(flag: str) -> bool:
+    """The value of a flag that turns its feature off."""
+    return not INIT_FLAGS[flag]
+
+
+def effective_flag(flag: str, values: dict) -> str:
+    """Whether a feature is on or off given its flag's value in each scope."""
+    off = off_value(flag)
+    if flag in ONE_WAY:
+        where = [scope for scope in ONE_WAY[flag] if values[scope] is off]
+        return f"off ({', '.join(where)})" if where else "on"
+    for index in reversed(range(len(SCOPES))):
+        scope, value = SCOPES[index], values[SCOPES[index]]
+        if value is UNSET:
+            continue
+        if value is off:
+            return f"off ({scope})"
+        overrides = any(values[lower] is off for lower in SCOPES[:index])
+        return f"on ({scope})" if overrides else "on"
+    return "on"
 
 
 def set_connectors(data: dict, wanted: dict[str, bool]) -> None:
@@ -400,7 +448,7 @@ def cmd_toggle(path: Path, names: list[str], deny: bool) -> int:
 def cmd_init(path: Path, isolate: bool) -> int:
     data = load(path)
     for flag, value in INIT_FLAGS.items():
-        data[flag] = value != isolate
+        set_flag(data, flag, value != isolate)
     set_connectors(data, {name: isolate for name in NAMES})
     save(path, data)
     for flag in FLAGS:
@@ -590,22 +638,23 @@ def cmd_prune(files: list[Path]) -> int:
 
 # --- interactive picker ----------------------------------------------------
 
-BOLD, DIM, RESET = "\033[1m", "\033[2m", "\033[0m"
+BOLD, DIM, RESET, REVERSE = "\033[1m", "\033[2m", "\033[0m", "\033[7m"
 GREEN, RED = "\033[32m", "\033[31m"
-FLAG_CYCLE = [UNSET, True, False]
+COLUMNS = ("project", "local")  # the scopes the picker edits
+USER_WIDTH, COLUMN_WIDTH = 10, 13
 KEYS = {
     b"k": "up",
     b"j": "down",
-    b"h": "prev",
-    b"l": "next",
-    b"\t": "next",
+    b"h": "left",
+    b"l": "right",
+    b"\t": "tab",
     b" ": "change",
     b"\r": "save",
     b"\n": "save",
     b"q": "cancel",
     b"\x03": "cancel",
 }
-ARROWS = {b"A": "up", b"B": "down", b"C": "next", b"D": "prev"}
+ARROWS = {b"A": "up", b"B": "down", b"C": "right", b"D": "left"}
 
 
 def read_key(fd: int) -> str:
@@ -622,60 +671,113 @@ def same(a, b) -> bool:
     return a is b or (a is not UNSET and b is not UNSET and a == b)
 
 
+def pages_of(data: dict) -> list[dict]:
+    return [flag_values(data), connector_values(data)]
+
+
 class Picker:
-    def __init__(self, path: Path, data: dict):
-        self.path = path
-        self.elsewhere = denied_elsewhere(path)
-        self.original = [flag_values(data), connector_values(data)]
-        self.values = [dict(page) for page in self.original]
+    """A grid of flags or connectors by scope. Page 0 is flags, page 1 connectors."""
+
+    def __init__(self, root: Path, column: str):
+        self.files = dict(zip(COLUMNS, project_files(root)))
+        self.data = {scope: load(file) for scope, file in self.files.items()}
+        try:
+            self.user = pages_of(load(USER_SETTINGS))
+        except ClodError:
+            self.user = pages_of({})
+        self.original = {scope: pages_of(data) for scope, data in self.data.items()}
+        self.values = {
+            scope: [dict(page) for page in pages] for scope, pages in self.original.items()
+        }
+        self.mcp_off = mcp_off(root)
+        self.column = column
         self.page = 0
         self.cursor = [0] * len(PAGES)
         self.top = [0] * len(PAGES)
         self.drawn = 0
 
-    def changes(self, page: int) -> dict:
+    def changes(self, scope: str, page: int) -> dict:
         return {
             key: value
-            for key, value in self.values[page].items()
-            if not same(value, self.original[page][key])
+            for key, value in self.values[scope][page].items()
+            if not same(value, self.original[scope][page][key])
         }
 
+    def value(self, scope: str, key: str):
+        pages = self.user if scope == "user" else self.values[scope]
+        return pages[self.page][key]
+
+    def honored(self, scope: str, key: str) -> bool:
+        return self.page == 1 or key not in ONE_WAY or scope in ONE_WAY[key]
+
+    def is_off(self, scope: str, key: str) -> bool:
+        value = self.value(scope, key)
+        return value is True if self.page == 1 else value is off_value(key)
+
+    def preset(self, scope: str) -> str:
+        keys = [k for k in PAGES[self.page][1] if self.honored(scope, k)]
+        off = [self.is_off(scope, k) for k in keys]
+        return "isolated" if all(off) else "custom" if any(off) else "claude.ai"
+
     def change(self) -> None:
-        """Act on the highlighted row. Row 0 is the tab's preset control."""
-        page, values = self.page, self.values[self.page]
+        """Act on the highlighted cell. Row 0 sets the whole column."""
+        page, scope = self.page, self.column
+        values = self.values[scope][page]
         row = self.cursor[page]
         if row == 0:
-            isolate = preset_name(page, values) == "claude.ai"
-            self.values[page] = preset(page, isolate)
+            isolate = self.preset(scope) == "claude.ai"
+            for key in PAGES[page][1]:
+                if not self.honored(scope, key) or self.is_off(scope, key) == isolate:
+                    continue
+                if page == 1:
+                    values[key] = isolate
+                else:
+                    values[key] = off_value(key) if isolate else UNSET
             return
         key = PAGES[page][1][row - 1]
+        if not self.honored(scope, key):
+            return
         if page == 1:
             values[key] = not values[key]
+        elif key in ONE_WAY:
+            values[key] = UNSET if self.is_off(scope, key) else off_value(key)
         else:
-            position = next(
-                (i for i, v in enumerate(FLAG_CYCLE) if v is values[key]), -1
-            )
-            values[key] = FLAG_CYCLE[(position + 1) % len(FLAG_CYCLE)]
+            off = off_value(key)
+            cycle = [UNSET, off, not off]
+            position = next((i for i, v in enumerate(cycle) if v is values[key]), -1)
+            values[key] = cycle[(position + 1) % len(cycle)]
 
-    def cell(self, key: str) -> str:
-        value = self.values[self.page][key]
-        if self.page == 1:
-            if not value and key in self.elsewhere:
-                return f"{DIM}{self.elsewhere[key]}{RESET}"
-            return f"{RED if value else GREEN}{show_denied(value)}{RESET}"
-        color = DIM if value is UNSET else GREEN if value is True else RED
-        return f"{color}{show(value)}{RESET}"
+    def state(self, scope: str, key: str) -> tuple[str, str]:
+        """Text and color of one cell."""
+        if not self.honored(scope, key):
+            return "n/a", DIM
+        if self.is_off(scope, key):
+            return ("denied" if self.page == 1 else "off"), RED
+        if self.page == 0 and key not in ONE_WAY and self.value(scope, key) is not UNSET:
+            return "on", GREEN
+        return "·", DIM
 
-    def row(self, here: bool, label: str, width: int, cell: str, changed: bool) -> str:
+    def effective(self, key: str) -> str:
+        if self.page == 0:
+            return effective_flag(key, {scope: self.value(scope, key) for scope in SCOPES})
+        where = [scope for scope in SCOPES if self.is_off(scope, key)]
+        if where:
+            return f"denied ({', '.join(where)})"
+        return "off (/mcp)" if key in self.mcp_off else "allowed"
+
+    def cell(self, text: str, color: str, width: int, here: bool = False, changed: bool = False) -> str:
+        text = f" {text}{'*' if changed else ''} "
+        return f"{REVERSE if here else color}{text}{RESET}{' ' * (width - len(text))}"
+
+    def row(self, here: bool, label: str, width: int, cells: list[str]) -> str:
         name = f"{BOLD}{label:<{width}}{RESET}" if here else f"{label:<{width}}"
-        return f"{'>' if here else ' '} {name}  {cell}{' *' if changed else ''}"
+        return f"{'>' if here else ' '} {name}  {''.join(cells)}"
 
     def render(self) -> None:
         page = self.page
         _, keys, width = PAGES[page]
-        values = self.values[page]
         cursor = self.cursor[page] - 1  # index into keys; -1 is the preset row
-        height = max(3, shutil.get_terminal_size().lines - 8)
+        height = max(3, shutil.get_terminal_size().lines - 9)
         top = min(self.top[page], max(cursor, 0))
         top = max(top, cursor - height + 1)
         self.top[page] = top
@@ -685,30 +787,52 @@ class Picker:
             f"{BOLD}[{title}]{RESET}" if index == page else f"{DIM} {title} {RESET}"
             for index, (title, _, _) in enumerate(PAGES)
         )
-        preset = preset_name(page, values)
+        heads = [self.cell("user", DIM, USER_WIDTH)]
+        heads += [self.cell(scope, DIM, COLUMN_WIDTH) for scope in COLUMNS]
+        heads.append(self.cell("result", DIM, 0))
+        presets = [self.cell("", DIM, USER_WIDTH)]
+        for scope in COLUMNS:
+            name = self.preset(scope)
+            presets.append(
+                self.cell(
+                    name,
+                    DIM if name == "custom" else "",
+                    COLUMN_WIDTH,
+                    cursor == -1 and scope == self.column,
+                )
+            )
         lines = [
-            f"{DIM}{display_path(self.path)}{RESET}",
             tabs,
             "",
-            self.row(
-                cursor == -1,
-                "preset",
-                width,
-                f"{DIM}{preset}{RESET}" if preset == "custom" else preset,
-                preset != preset_name(page, self.original[page]),
-            ),
+            self.row(False, "", width, heads),
+            self.row(cursor == -1, "preset", width, presets),
             "",
         ]
-        changed = self.changes(page)
+        changed = {scope: self.changes(scope, page) for scope in COLUMNS}
         for index, key in enumerate(window, start=top):
-            lines.append(
-                self.row(index == cursor, key, width, self.cell(key), key in changed)
-            )
+            cells = [self.cell(*self.state("user", key), USER_WIDTH)]
+            for scope in COLUMNS:
+                cells.append(
+                    self.cell(
+                        *self.state(scope, key),
+                        COLUMN_WIDTH,
+                        index == cursor and scope == self.column,
+                        key in changed[scope],
+                    )
+                )
+            result = self.effective(key)
+            good = result.startswith(("on", "allowed"))
+            cells.append(self.cell(result, GREEN if good else RED, 0))
+            lines.append(self.row(index == cursor, key, width, cells))
         notes = []
         if len(window) < len(keys):
             notes.append(f"{top + 1}-{top + len(window)} of {len(keys)}")
-        if page == 1 and self.values[0]["disableClaudeAiConnectors"] is True:
-            notes.append("disableClaudeAiConnectors is true, so every connector is off")
+        if page == 1:
+            flag = "disableClaudeAiConnectors"
+            pages = {"user": self.user, **self.values}
+            master = effective_flag(flag, {scope: pages[scope][0][flag] for scope in SCOPES})
+            if master != "on":
+                notes.append(f"{flag} is {master}, so every connector is off")
         lines.append(f"{DIM}{' · '.join(notes)}{RESET}")
 
         out = f"\033[{self.drawn}A" if self.drawn else ""
@@ -735,9 +859,10 @@ class Picker:
                     self.cursor[self.page] = (self.cursor[self.page] - 1) % rows
                 elif key == "down":
                     self.cursor[self.page] = (self.cursor[self.page] + 1) % rows
-                elif key in ("next", "prev"):
-                    step = 1 if key == "next" else -1
-                    self.page = (self.page + step) % len(PAGES)
+                elif key in ("left", "right"):
+                    self.column = COLUMNS[key == "right"]
+                elif key == "tab":
+                    self.page = (self.page + 1) % len(PAGES)
                 elif key == "change":
                     self.change()
                 elif key == "save":
@@ -750,25 +875,29 @@ class Picker:
             sys.stdout.flush()
 
 
-def cmd_pick(path: Path) -> int:
-    data = load(path)
-    picker = Picker(path, data)
+def cmd_pick(root: Path, column: str) -> int:
+    picker = Picker(root, column)
     if not picker.run():
         print("Cancelled; nothing changed")
         return 1
-    flags, connectors = picker.changes(0), picker.changes(1)
-    if not flags and not connectors:
+    saved = False
+    for scope, file in picker.files.items():
+        flags, connectors = picker.changes(scope, 0), picker.changes(scope, 1)
+        if not flags and not connectors:
+            continue
+        saved = True
+        data = picker.data[scope]
+        for flag, value in flags.items():
+            set_flag(data, flag, value)
+        set_connectors(data, connectors)
+        save(file, data)
+        print(f"{display_path(file)}:")
+        for flag, value in flags.items():
+            print(f"  {flag} = {show(value)}")
+        for name, denied in connectors.items():
+            print(f"  {name} {show_denied(denied)}")
+    if not saved:
         print("No changes")
-        return 0
-    for flag, value in flags.items():
-        set_flag(data, flag, value)
-    set_connectors(data, connectors)
-    save(path, data)
-    for flag, value in flags.items():
-        print(f"{flag} = {show(value)}")
-    for name, denied in connectors.items():
-        print(f"{name} {show_denied(denied)}")
-    print(f"Saved {display_path(path)}")
     return 0
 
 
@@ -856,7 +985,7 @@ def main() -> int:
         if args.command == "init":
             return cmd_init(path, args.preset == "isolate")
         if sys.stdin.isatty() and sys.stdout.isatty():
-            return cmd_pick(path)
+            return cmd_pick(path.parent.parent, "local" if local else "project")
         return cmd_list(path, as_json=False)
     except ClodError as err:
         print(f"clod: {err}", file=sys.stderr)

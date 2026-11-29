@@ -16,7 +16,7 @@ avitomp4 ~/Movies/avi                          # Convert every AVI file in a dir
 backgroundify src/ out/ white                  # Add a solid background to transparent images
 batch_rename photos Vacation                   # Rename files sequentially with a base name
 chezmoi-status-better                          # Translate `chezmoi status` codes into plain English
-clod                                           # Pick flags and connectors in .claude/settings.local.json
+clod                                           # Pick flags and connectors per project and local settings file
 clod set workflows true                        # Set one flag by any unambiguous fragment of its name
 clod unset workflows                           # Remove a flag so the user-level default applies
 clod deny slack linear                         # Deny claude.ai connectors in this project
