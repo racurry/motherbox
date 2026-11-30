@@ -41,6 +41,34 @@ Things to know:
 
 A layout belongs to a Herdr home, so the window is a second Herdr process whose home is `~/.config/herdr-app-windows/layout-<layout>/`: a copy of the main home's mods, layouts, themes, keys and settings, made each time the window opens. Reach that window with `HERDR_APP_HOME=<its home> herdr-app …`.
 
+## Theme lab
+
+`scripts/apps/herdr-app/theme-lab/theme-lab.mjs` opens a Herdr window to restyle and a browser page of controls for it. Every change on the page repaints the window, and the page shows a picture of the window, so either one works as the preview. Ctrl-C closes both.
+
+The page's sections:
+
+| Section | What it sets |
+|---|---|
+| Terminal | The theme file's own colors: background, text, cursor, selection and the 16 terminal colors |
+| Panels | The colors Herdr derives from those (sidebar, borders, text, accent, agent status). A dimmed value is Herdr's; changing it pins it, and × gives it back |
+| Type | Terminal font, size, weights, line height and letter spacing, and the interface font |
+| Panes | The pane frame: gap, corners, border, the focused pane's border, fading of other panes, the header, terminal padding and opacity |
+| Layout blocks | Any block of the layout: background (color or gradient), corners, padding, shadow, border, dividers; and window blur |
+
+**Start from** loads any theme Herdr knows, grouped into light and dark: Herdr's presets and the ones in this repo, applied or not. **Ghostty** searches the terminal themes Ghostty ships (several hundred published palettes, read from the installed Ghostty app) and starts from the one picked; Herdr derives the panel colors from it. The buttons above the picture switch the layout's stacks and hidden blocks, such as the sidebar's Spaces and Agents tabs.
+
+**Save as** writes `home/dot_config/herdr-app/themes/<name>.json`. With the box ticked it also writes the Type, Panes and Layout blocks settings into the layout's file under `home/dot_config/herdr-app/layouts/` and makes the new theme that layout's theme. Review the diff, then `chezmoi apply ~/.config/herdr-app`.
+
+How it works:
+
+- The lab window is a second Herdr process with its own home, `~/.config/herdr-app-windows/theme-lab/`, set up like [a second window](#a-second-window). The main window's look never changes. The work in progress stays in that home between runs; `--fresh` discards it.
+- The window shows a space named `theme-lab` holding sample terminal output (`demo.sh`). The space exists while the lab runs. A space the main window also shows would have its terminals resized to the lab window; `--my-spaces` accepts that and skips the sample space.
+- The page edits two files in the lab's home, `themes/theme-lab.json` and `layouts/theme-lab.json` (a copy of the layout being restyled), and Herdr reloads them.
+- `probe/` is a mod the lab adds to its copy of the layout, in a one-pixel block. It sends the page the colors Herdr is showing, the themes it knows and the installed fonts.
+- The lab's mods are the installed ones with this checkout's `mods/` copied over them, so a mod change shows in the lab before it's applied.
+- The motherbox mods draw only theme colors. The status bar's segments and the space and group avatars take the 16 terminal colors, so restyle them in the Terminal section.
+- A mod paints its own background, so a block's background shows only where no mod covers it: behind the panes (`work-body`) and around them, not under the sidebar's mods. Restyle those through the Panels colors.
+
 ## The `ya-tabs` layout
 
 The sidebar is tabbed: a `stack` holding `ya-spaces` as a carousel and `t3-inbox`, under a block showing `ya-sidebar`. `ya-sidebar` draws one tab per stack child, named in its props. While any agent is blocked it also shows a "needs you" pill, which switches to the agents tab and focuses the most recently blocked agent.
@@ -103,7 +131,7 @@ The sidebar runs Worktrunk in a terminal tab so it can show approval prompts and
 
 **Machines.** The header's monitor button opens a popup listing this computer and the machines from `hc machine ls`. A connected machine's **+** opens a space there, a remote machine's gear opens Herdr's Settings → Machines, and **New machine** opens Herdr's `machine-add` dialog. Machines are added, renamed and removed in Herdr's own screens, never in the mod.
 
-**Icons and colors.** Right-click a space and pick a color or **Set icon…**. An icon can be an emoji, one or two letters, or an image path. Every space in the same repo, worktrees included, shares the look, on any machine. A chosen color also shows in the tabs and agents list.
+**Icons and colors.** Right-click a space and pick a color or **Set icon…**. The six colors offered are the theme's terminal colors (red, green, yellow, blue, magenta, cyan), so they change with the theme; a `#rrggbb` color in `ya-spaces.json` stays as written. Letters on a colored tile are drawn in the theme's text or background color, whichever reads better on it. An icon can be an emoji, one or two letters, or an image path. Every space in the same repo, worktrees included, shares the look, on any machine. A chosen color also shows in the tabs and agents list.
 
 **State.** Everything is saved in one file on each computer, `~/.config/herdr-app/ya-spaces.json`. It holds space ids, so it stays out of chezmoi.
 
@@ -137,3 +165,5 @@ It follows the focused pane:
 The right end counts agents that need you, are done or are working, then shows the palette key.
 
 Icons are drawn with an installed Nerd Font (FiraCode Nerd Font here), falling back to Herdr's own icons.
+
+The colored segments take the theme's terminal colors: magenta for the machine, blue for the folder, green for GitHub or git, yellow for git status. The agent's segment is its program's `tile` color from Herdr's program table (`programs.json` overrides it), or the accent color. Icons and marks on a segment are drawn in the theme's text or background color, whichever reads better on it.

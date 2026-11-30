@@ -9,14 +9,25 @@ import { h_flex } from "gpui-base";
 import { spaces, agents, panes, focused, theme, run, window, keys, exec, home, fonts } from "herdr";
 
 const H = 28;
-// The segment colors of the Claude Code statusline this mirrors (256-color 26, 28, 34, 173).
-const BLUE = "#005fd7", GREEN_DARK = "#008700", GREEN = "#00af00", CLAUDE = "#d7875f", PURPLE = "#5f5faf";
 const GIT_MS = 4000;
 // Nerd Font glyphs: folder, GitHub, git, this computer, another machine; fallbacks are Herdr's SVGs.
 const GLYPH = { folder: "\uf07b", github: "\uf09b", git: "\ue702", local: "\uf108", remote: "\uf233" };
 const SVG = { folder: "mods/workspace-chrome/folder.svg", github: "icons/gh.svg", git: "icons/git.svg", local: "mods/workspace-chrome/monitor.svg", remote: "mods/workspace-chrome/server.svg" };
 
 const base = (p) => p.replace(/\/+$/, "").split("/").pop();
+
+// Text and icons on a filled tile: whichever of the theme's text and
+// background colors stands out more against it.
+function ink(fill, t) {
+  if (!/^#[0-9a-f]{6}/i.test(fill ?? "")) return t.foreground;
+  const light = (hex) => {
+    const n = parseInt(hex.slice(1, 7), 16);
+    const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  return contrast(fill, t.foreground) >= contrast(fill, t.background) ? t.foreground : t.background;
+}
 
 function duration(ms) {
   const s = Math.floor(ms / 1000);
@@ -132,9 +143,11 @@ export default class YaStatus extends View {
     const t = theme();
     const pill = t.raised;
     const text = (s, color = t.muted) => div().text_color(color).child(s);
-    const white = (s) => div().text_color("#ffffff").child(s);
-    const icon = (path, color = "#ffffff") => svg(path).size(13).flex_none().text_color(color);
-    const glyph = (name) => this.nerd ? div().font_family(this.nerd).text_size(14).text_color("#ffffff").child(GLYPH[name]) : icon(SVG[name]);
+    // The colored segments take the theme's terminal colors; what's on them is drawn in ink().
+    const fill = { machine: t.ansi5, folder: t.ansi4, git: t.ansi2, marks: t.ansi3 };
+    const on = (bg, s) => div().text_color(ink(bg, t)).child(s);
+    const icon = (path, color) => svg(path).size(13).flex_none().text_color(color);
+    const glyph = (name, bg) => this.nerd ? div().font_family(this.nerd).text_size(14).text_color(ink(bg, t)).child(GLYPH[name]) : icon(SVG[name], ink(bg, t));
     // Each separator is its own element: one element can't be drawn twice.
     const sep = (items) => h_flex().gap(6).items_center().children(items.flatMap((el, i) => (i ? [text("◦", t.dim), el] : [el])));
 
@@ -146,8 +159,8 @@ export default class YaStatus extends View {
     const pane = tg?.pane;
     if (pane?.program?.agent || pane?.status) {
       const p = pane.program ?? {};
-      const tile = pane.app === "claude-code" ? CLAUDE : (p.tile ?? t.accent);
-      segments.push({ bg: tile, el: pane.app === "claude-code" ? white("❋") : !p.icon ? white("◆") : p.tint ? icon(p.icon, p.color ?? "#ffffff") : image(p.icon).size(14) });
+      const tile = p.tile ?? t.accent;
+      segments.push({ bg: tile, el: pane.app === "claude-code" ? on(tile, "❋") : !p.icon ? on(tile, "◆") : p.tint ? icon(p.icon, p.color ?? ink(tile, t)) : image(p.icon).size(14) });
       const since = pane.status === "working" ? tg.tab?.working_since : null;
       segments.push({ bg: pill, el: sep([
         text(p.name ?? pane.app ?? "agent"),
@@ -157,11 +170,11 @@ export default class YaStatus extends View {
     }
 
     // Where it runs: this computer, or the space's machine.
-    segments.push({ bg: PURPLE, el: glyph(tg?.machine ? "remote" : "local") });
+    segments.push({ bg: fill.machine, el: glyph(tg?.machine ? "remote" : "local", fill.machine) });
     segments.push({ bg: pill, el: text(tg?.machine ?? this.host ?? "This computer") });
 
     // Folder: the repo's name and where in it, else the path from home.
-    segments.push({ bg: BLUE, el: glyph("folder") });
+    segments.push({ bg: fill.folder, el: glyph("folder", fill.folder) });
     const cwd = tg?.cwd ?? "";
     const where = g?.top && cwd.startsWith(g.top) ? base(g.top) + cwd.slice(g.top.length) : cwd.replace(home(), "~");
     segments.push({ bg: pill, el: text(where || "~") });
@@ -169,9 +182,9 @@ export default class YaStatus extends View {
     if (g) {
       const gh = g.remote ? githubUrl(g.remote) : null;
       segments.push({
-        bg: GREEN_DARK,
+        bg: fill.git,
         el: div().id("ya-status-gh").cursor_pointer().when(Boolean(gh), (el) => el.on_click(() => exec("open", [gh]).catch(() => null)))
-          .child(glyph(gh ? "github" : "git")),
+          .child(glyph(gh ? "github" : "git", fill.git)),
       });
       const marks = [
         g.ahead && `↑${g.ahead}`,
@@ -180,7 +193,7 @@ export default class YaStatus extends View {
         g.unstaged && "○",
         g.branch !== "detached" && !g.upstream && "⚠",
       ].filter(Boolean);
-      if (marks.length) segments.push({ bg: GREEN, el: h_flex().gap(6).children(marks.map(white)) });
+      if (marks.length) segments.push({ bg: fill.marks, el: h_flex().gap(6).children(marks.map((m) => on(fill.marks, m))) });
       segments.push({ bg: pill, el: sep([text(g.branch), ...(g.user ? [text(g.user)] : [])]) });
     }
 

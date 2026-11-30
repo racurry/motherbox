@@ -184,9 +184,21 @@ const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 // for this often, in repos the list shows, while the window is in front.
 const FALLBACK = 60000;
 
-// What a stored color name looks like on an avatar (the same in every mod
-// that draws space avatars): one strong color per hue, light and dark alike.
-const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+// The color names a space or group can be given: the theme's terminal colors.
+const MARK = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
+
+// Text and icons on a filled tile: whichever of the theme's text and
+// background colors stands out more against it.
+function ink(fill, t) {
+  if (!/^#[0-9a-f]{6}/i.test(fill ?? "")) return t.foreground;
+  const light = (hex) => {
+    const n = parseInt(hex.slice(1, 7), 16);
+    const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
+  return contrast(fill, t.foreground) >= contrast(fill, t.background) ? t.foreground : t.background;
+}
 
 // A space speaks up only when something in it needs you.
 export function glyph(status) {
@@ -541,14 +553,14 @@ export default class Spaces extends View {
   // An 18px tile: an image, an emoji, or one or two letters on `fill`. With no
   // icon, `fallback` (letters, or an element) goes on it.
   mark(icon, color, fill, fallback, t) {
-    const bg = fill.startsWith("#") ? fill : (MARK[fill] ?? t[fill] ?? MARK.ansi6);
+    const bg = fill.startsWith("#") ? fill : (t[fill] ?? t.ansi6);
     const tile = h_flex().size(18).flex_none().rounded(5).items_center().justify_center();
     const pic = icon && IMAGE.test(icon) ? this.picture(imageAbs(icon)) : null;
     if (pic) return color ? tile.bg(bg).child(pic.size(13)) : tile.child(pic.size(18).rounded(5));
     if (icon && /[^\x00-\x7f]/.test(icon)) return tile.when(Boolean(color), (el) => el.bg(bg)).text_size(color ? 11.5 : 15).child(icon);
     if (!icon && typeof fallback !== "string") return tile.bg(bg).child(fallback);
     const text = icon ? icon.slice(0, 2) : fallback;
-    return tile.bg(bg).text_size(text.length > 1 ? 9 : 10.5).font_bold().text_color("#ffffff").child(text);
+    return tile.bg(bg).text_size(text.length > 1 ? 9 : 10.5).font_bold().text_color(ink(bg, t)).child(text);
   }
 
   // An image Herdr can draw, or null until it's copied into its home (see copyImages).
@@ -606,13 +618,13 @@ export default class Spaces extends View {
       .child(div().flex_1().truncate().child(label))
       .when(on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(13).text_color(t.accent)));
     const swatch = (color) => div().id(`look-color-${color ?? "auto"}`).size(20).flex_none().rounded(10).cursor_pointer()
-      .bg(color ? MARK[color] : t.raised).border_2().border_color((cfg.color ?? null) === color ? t.foreground : t.popover)
+      .bg(color ? t[color] : t.raised).border_2().border_color((cfg.color ?? null) === color ? t.foreground : t.popover)
       .when(!color, (el) => el.flex().items_center().justify_center().text_size(10).text_color(t.muted).child("A"))
       .hover((x) => x.border_color(t.muted)).on_click(() => { this.setLook(name, "color", color); close(); });
     const rule = () => div().mx(7).my(4).h(1).bg(t.border);
     const heading = (text) => div().px(8).pt(4).pb(2).text_size(11).text_color(t.dim).child(text);
     return v_flex().id("space-menu").w_full().p(5).gap(0).bg(t.popover).text_color(t.foreground).text_size(12.8)
-      .child(h_flex().px(6).pt(6).pb(6).gap(5).items_center().children([null, ...Object.keys(MARK)].map(swatch)))
+      .child(h_flex().px(6).pt(6).pb(6).gap(5).items_center().children([null, ...MARK].map(swatch)))
       .child(item("look-icon", cfg.icon ? `Icon: ${cfg.icon}` : "Set icon…", "square-pen", () => openOverlay({ mod: "ya-spaces", kind: "dialog", width: 420, props: { iconEdit: name } })))
       .when(!nested, (el) => el
         .child(rule())
@@ -932,7 +944,7 @@ export default class Spaces extends View {
       .on_click(() => { if (!solo) this.toggleFolder(f.id); })
       .on_mouse_down("right", () => openOverlay({ mod: "ya-spaces", kind: "popup", width: 210, height: 200, props: { folderMenu: f.id } }));
     // Built like a space's avatar: a filled 18px tile in the group's color, its mark in white.
-    const tile = this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.dim, svg("mods/workspace-chrome/layers.svg").size(12).text_color("#ffffff"), t);
+    const tile = this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.dim, svg("mods/workspace-chrome/layers.svg").size(12).text_color(ink(t[f.color] ?? f.color ?? t.dim, t)), t);
     if (collapsed) return head.justify_center().child(tile);
     return head
       .child(tile)
@@ -951,7 +963,7 @@ export default class Spaces extends View {
 
   // A group's 18px tile, as its head draws it.
   groupTile(f, t) {
-    return this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.dim, svg("mods/workspace-chrome/layers.svg").size(12).text_color("#ffffff"), t);
+    return this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.dim, svg("mods/workspace-chrome/layers.svg").size(12).text_color(ink(t[f.color] ?? f.color ?? t.dim, t)), t);
   }
 
   // A carousel's header: the search field, then the group filter (showing the
@@ -1022,7 +1034,7 @@ export default class Spaces extends View {
           // What shows now has a check on its tile.
           .when(on, (el) => el.child(h_flex().absolute().right(-6).bottom(-6).size(16).rounded_full().bg(t.accent)
             .border(2).border_color(t.popover).items_center().justify_center()
-            .child(svg("mods/workspace-chrome/check.svg").size(8).text_color("#ffffff")))))
+            .child(svg("mods/workspace-chrome/check.svg").size(8).text_color(t.accent_foreground)))))
         .child(div().flex_1().min_w(0).truncate().child(g.name))
         .when(Boolean(g.id), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(String(count(g)))));
     };
@@ -1061,10 +1073,10 @@ export default class Spaces extends View {
       .hover((s) => s.bg(t.hover)).on_click(() => { closeOverlay(overlay); action(); }).child(label);
     const current = groups().find((x) => x.id === id)?.color ?? null;
     const swatch = (color) => div().id(`folder-color-${color ?? "grey"}`).size(20).flex_none().rounded(10).cursor_pointer()
-      .bg(color ? MARK[color] : t.dim).border_2().border_color(color === current ? t.foreground : t.popover)
+      .bg(color ? t[color] : t.dim).border_2().border_color(color === current ? t.foreground : t.popover)
       .hover((s) => s.border_color(t.muted)).on_click(() => { this.paint(id, color); closeOverlay(overlay); });
     return v_flex().id("folder-menu").size_full().p(5).gap(1).bg(t.popover).text_color(t.foreground).text_size(12.5)
-      .child(h_flex().px(8).pt(6).pb(8).gap(6).items_center().children([null, ...Object.keys(MARK)].map(swatch)))
+      .child(h_flex().px(8).pt(6).pb(8).gap(6).items_center().children([null, ...MARK].map(swatch)))
       .child(item("folder-icon", "Set icon…", () => openOverlay({ mod: "ya-spaces", kind: "dialog", width: 420, props: { iconEdit: id, group: true } })))
       .child(item("folder-edit", "Edit group…", () => openOverlay({ mod: "ya-spaces", kind: "dialog", width: 460, props: { edit: id } })))
       .child(item("folder-delete", "Delete group", () => {

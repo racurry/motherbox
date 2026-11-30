@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herdr theme lab</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101114; --panel: #17191e; --raised: #1f2228; --line: #2a2e36;
+    --text: #e6e8ec; --muted: #9aa0ab; --dim: #6b7280; --accent: #7aa2f7; --bad: #f7768e;
+    font: 13px/1.4 -apple-system, "Geist", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 380px; background: var(--bg); color: var(--text); }
+  button, input, select { font: inherit; color: inherit; }
+
+  #stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  #views { display: flex; gap: 14px; align-items: center; padding: 10px 14px; min-height: 46px; flex-wrap: wrap; }
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .seg button { background: none; border: 0; padding: 5px 11px; cursor: pointer; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button:hover { color: var(--text); background: var(--raised); }
+  .seg button.on { color: var(--text); background: var(--raised); }
+  #frame { flex: 1; min-height: 0; padding: 0 14px 14px; display: flex; align-items: center; justify-content: center; }
+  #shot { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 10px 40px #0009; cursor: pointer; display: none; }
+  #waiting { color: var(--dim); }
+  #problems { margin: 0 14px 14px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 8px; color: var(--bad); white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; }
+  #problems:empty { display: none; }
+
+  #panel { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  #top { padding: 12px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+  .line { display: flex; gap: 8px; align-items: center; }
+  .line > label { color: var(--muted); width: 74px; flex: none; }
+  .line > select, .line > input[type=text] { flex: 1; min-width: 0; }
+  .line > #catalog-kind { flex: none; }
+  .line[hidden] { display: none; }
+  #sections { overflow-y: auto; flex: 1; padding-bottom: 40px; }
+
+  select, input[type=text], input[type=number] { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; height: 28px; }
+  select:focus, input:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+  button.act { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; height: 28px; cursor: pointer; }
+  button.act:hover { border-color: var(--dim); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+  #saved { color: var(--muted); font-size: 12px; min-height: 0; }
+  #saved.bad { color: var(--bad); }
+  #saved:empty { display: none; }
+  label.check { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+
+  details { border-bottom: 1px solid var(--line); }
+  summary { padding: 10px 14px; cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; user-select: none; }
+  summary::before { content: "›"; color: var(--dim); width: 8px; transition: transform .12s; display: inline-block; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  summary::-webkit-details-marker { display: none; }
+  .body { padding: 0 14px 12px; display: grid; gap: 6px; }
+  h4 { margin: 10px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  h4:first-child { margin-top: 0; }
+
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; min-height: 28px; }
+  .row .name { min-width: 0; }
+  .row .name small { display: block; color: var(--dim); font-size: 11px; line-height: 1.2; }
+  .row .ctl { display: flex; gap: 6px; align-items: center; }
+  input[type=color] { width: 30px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; flex: none; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 2px; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+  input.hex { width: 86px; font-family: ui-monospace, monospace; font-size: 12px; }
+  input.alpha { width: 52px; }
+  input.num { width: 62px; }
+  input[type=range] { width: 110px; accent-color: var(--accent); }
+  button.reset { background: none; border: 0; color: var(--dim); cursor: pointer; width: 18px; padding: 0; font-size: 15px; line-height: 1; }
+  button.reset:hover { color: var(--text); }
+  button.reset[hidden] { display: block; visibility: hidden; }
+  .row.auto input.hex { color: var(--dim); }
+
+  .ansi { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  .ansi input[type=color] { width: 100%; height: 30px; }
+  .ansi span { font-size: 10px; color: var(--dim); text-align: center; }
+</style>
+</head>
+<body>
+<main id="stage">
+  <div id="views"></div>
+  <div id="frame"><img id="shot" alt="The lab window" title="Refresh"><span id="waiting">Waiting for the lab window…</span></div>
+  <div id="problems"></div>
+</main>
+<aside id="panel">
+  <div id="top">
+    <div class="line"><label for="base">Start from</label><select id="base"></select></div>
+    <div class="line" id="catalog-line" hidden><label for="catalog">Ghostty</label><input type="text" id="catalog" list="catalog-names" spellcheck="false"><select id="catalog-kind"><option value="">All</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <datalist id="catalog-names"></datalist>
+    <div class="line"><label for="name">Save as</label><input type="text" id="name" placeholder="my-theme" spellcheck="false"><button class="act primary" id="save">Save</button></div>
+    <label class="check" id="look-line"><input type="checkbox" id="look" checked><span id="look-label"></span></label>
+    <div id="saved"></div>
+  </div>
+  <div id="sections"></div>
+</aside>
+
+<script>
+const PROBE = "theme-lab-probe";
+const LAB = "theme-lab";
+const ANSI_NAMES = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"];
+
+const PANEL_GROUPS = [
+  ["Surfaces", [
+    ["canvas", "Behind the panes"], ["chrome", "Sidebar and bars"], ["surface", "Panels"],
+    ["popover", "Menus and dialogs"], ["raised", "Raised controls"], ["hover", "Hovered rows"], ["selected", "Selected rows"],
+  ]],
+  ["Lines", [["border", "Borders and dividers"], ["input", "Field borders"], ["ring", "Focus ring"]]],
+  ["Text", [["foreground", "Text"], ["muted", "Secondary text"], ["dim", "Faint text"]]],
+  ["Accent", [
+    ["accent", "Accent"], ["accent_foreground", "Text on accent"],
+    ["solid", "Primary button"], ["solid_foreground", "Primary button text"],
+  ]],
+  ["Agent status", [["working", "Working"], ["blocked", "Needs you"], ["done", "Done"], ["idle", "Idle"], ["unknown", "Unknown"]]],
+];
+const PANEL_KEYS = PANEL_GROUPS.flatMap(([, rows]) => rows.map(([key]) => key));
+const COLOR_NAMES = ["background", ...PANEL_KEYS];
+
+let layout = null;
+let theme = null;
+let probe = null;
+let selectedNode = "root";
+let refreshers = [];
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter((child) => child != null));
+  return node;
+};
+
+// ---------- talking to the lab ----------
+
+const timers = {};
+function commit(kind) {
+  if (timers[kind]) return;
+  timers[kind] = setTimeout(() => {
+    timers[kind] = null;
+    fetch(`/${kind}`, { method: "PUT", body: JSON.stringify(kind === "theme" ? theme : layout) });
+  }, 40);
+}
+const putNow = (kind) => fetch(`/${kind}`, { method: "PUT", body: JSON.stringify(kind === "theme" ? theme : layout) });
+const post = (path, body) =>
+  fetch(path, { method: "POST", body: JSON.stringify(body ?? {}) }).then((res) => res.json());
+
+// Resolves once the window shows the layout as just written (or after ms).
+async function layoutShown(ms) {
+  const nonce = String(Date.now());
+  const block = [];
+  const visit = (node) => { if (node.id === PROBE) block.push(node); (node.children ?? []).forEach(visit); };
+  visit(layout);
+  block[0].content.props.nonce = nonce;
+  await putNow("layout");
+  const deadline = Date.now() + ms;
+  while (probe?.nonce !== nonce && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+}
+
+// ---------- colors ----------
+
+const rgb = (value) => (/^#[0-9a-f]{6}/i.test(value ?? "") ? value.slice(0, 7).toLowerCase() : "#000000");
+const alphaOf = (value) => (/^#[0-9a-f]{8}$/i.test(value ?? "") ? Math.round((parseInt(value.slice(7), 16) / 255) * 100) : 100);
+const withAlpha = (hex, percent) =>
+  percent >= 100 ? hex : hex + Math.round((percent / 100) * 255).toString(16).padStart(2, "0");
+const isHex = (value) => /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
+const shown = (name) => probe?.theme?.[name];
+// What a layout color (a theme color's name, or hex) looks like.
+const resolve = (value) => (isHex(value ?? "") ? value : shown(value));
+
+// A color with a picker, its hex, and optionally opacity and a way back to unset.
+function colorControl({ get, set, fallback, alpha = false, unset = null }) {
+  const picker = el("input", { type: "color" });
+  const hex = el("input", { type: "text", className: "hex", spellcheck: false });
+  const opacity = alpha ? el("input", { type: "number", className: "alpha", min: 0, max: 100, title: "Opacity %" }) : null;
+  const reset = unset ? el("button", { className: "reset", textContent: "×", title: "Let Herdr choose" }) : null;
+  const ctl = el("div", { className: "ctl" }, picker, hex, opacity, reset);
+  const current = () => get() ?? fallback?.() ?? "#000000";
+  const refresh = () => {
+    const value = current();
+    picker.value = rgb(value);
+    if (document.activeElement !== hex) hex.value = alpha ? rgb(value) : value;
+    if (opacity && document.activeElement !== opacity) opacity.value = alphaOf(value);
+    if (reset) reset.hidden = get() == null;
+    ctl.closest(".row")?.classList.toggle("auto", get() == null);
+  };
+  const write = (value) => { set(value); refresh(); };
+  picker.oninput = () => write(withAlpha(picker.value, opacity ? Number(opacity.value) : 100));
+  hex.onchange = () => {
+    const typed = hex.value.trim().replace(/^(?!#)/, "#");
+    if (isHex(typed)) write(alpha || typed.length === 7 ? typed : typed.slice(0, 7));
+    else refresh();
+  };
+  if (opacity) opacity.oninput = () => write(withAlpha(rgb(current()), Math.max(0, Math.min(100, Number(opacity.value)))));
+  if (reset) reset.onclick = () => { unset(); refresh(); };
+  refreshers.push(refresh);
+  queueMicrotask(refresh);
+  return ctl;
+}
+
+// A layout color: one of the theme's colors by name, or a color of its own.
+function colorRefControl({ get, set, none = false }) {
+  const select = el("select");
+  if (none) select.append(el("option", { value: "", textContent: "None" }));
+  for (const name of COLOR_NAMES) select.append(el("option", { value: name, textContent: name }));
+  select.append(el("option", { value: "#", textContent: "Custom…" }));
+  const custom = colorControl({ get: () => (isHex(get() ?? "") ? get() : null), set, fallback: () => resolve(get()), alpha: true });
+  const refresh = () => {
+    const value = get();
+    select.value = value == null ? "" : isHex(value) ? "#" : value;
+    custom.style.display = isHex(value ?? "") ? "" : "none";
+  };
+  select.onchange = () => {
+    if (select.value === "") set(undefined);
+    else if (select.value === "#") set(resolve(get()) ?? "#808080");
+    else set(select.value);
+    refreshAll();
+  };
+  refreshers.push(refresh);
+  queueMicrotask(refresh);
+  return el("div", { className: "ctl" }, select, custom);
+}
+
+function numberControl({ get, set, min, max, step = 1, fallback, unset = null }) {
+  const range = el("input", { type: "range", min, max, step });
+  const box = el("input", { type: "number", className: "num", min, max, step });
+  const reset = unset ? el("button", { className: "reset", textContent: "×", title: "Unset" }) : null;
+  const refresh = () => {
+    const value = get() ?? fallback;
+    range.value = value;
+    if (document.activeElement !== box) box.value = value;
+    if (reset) reset.hidden = get() == null;
+  };
+  const write = (raw) => {
+    const value = Math.max(min, Math.min(max, Number(raw)));
+    if (Number.isNaN(value)) return;
+    set(value);
+    refresh();
+  };
+  range.oninput = () => write(range.value);
+  box.oninput = () => write(box.value);
+  if (reset) reset.onclick = () => { unset(); refresh(); };
+  refreshers.push(refresh);
+  queueMicrotask(refresh);
+  return el("div", { className: "ctl" }, range, box, reset);
+}
+
+function choiceControl({ get, set, choices }) {
+  const select = el("select");
+  for (const [value, label] of choices) select.append(el("option", { value, textContent: label }));
+  const refresh = () => { select.value = get() ?? choices[0][0]; };
+  select.onchange = () => set(select.value);
+  refreshers.push(refresh);
+  queueMicrotask(refresh);
+  return el("div", { className: "ctl" }, select);
+}
+
+function fontControl({ get, set, placeholder }) {
+  const input = el("input", { type: "text", placeholder, spellcheck: false });
+  input.setAttribute("list", "fonts");
+  input.style.width = "190px";
+  const refresh = () => { if (document.activeElement !== input) input.value = get() ?? ""; };
+  input.onchange = () => set(input.value.trim() || undefined);
+  refreshers.push(refresh);
+  queueMicrotask(refresh);
+  return el("div", { className: "ctl" }, input);
+}
+
+const row = (label, control, hint) =>
+  el("div", { className: "row" }, el("div", { className: "name" }, label, hint ? el("small", { textContent: hint }) : null), control);
+const heading = (text) => el("h4", { textContent: text });
+const section = (title, open, ...children) =>
+  el("details", { open }, el("summary", { textContent: title }), el("div", { className: "body" }, ...children));
+const refreshAll = () => refreshers.forEach((refresh) => refresh());
+
+// ---------- reading and writing the layout ----------
+
+function nodes() {
+  const found = [];
+  const visit = (node) => {
+    if (node.id && node.id !== PROBE) found.push(node);
+    (node.children ?? []).forEach(visit);
+  };
+  visit(layout);
+  return found;
+}
+const nodeById = (id) => nodes().find((node) => node.id === id) ?? layout;
+const paneOwner = () => nodes().find((node) => node.content?.tab);
+
+// set(obj, "border.color", value); undefined removes the key, and an emptied parent with it.
+function put(target, pathText, value) {
+  const keys = pathText.split(".");
+  const parents = [target];
+  for (const key of keys.slice(0, -1)) {
+    const parent = parents.at(-1);
+    if (typeof parent[key] !== "object" || parent[key] === null) parent[key] = {};
+    parents.push(parent[key]);
+  }
+  if (value === undefined) {
+    delete parents.at(-1)[keys.at(-1)];
+    for (let i = keys.length - 2; i >= 0; i--) {
+      if (Object.keys(parents[i + 1]).length === 0) delete parents[i][keys[i]];
+      else break;
+    }
+  } else parents.at(-1)[keys.at(-1)] = value;
+  commit("layout");
+}
+const read = (target, pathText) => pathText.split(".").reduce((value, key) => value?.[key], target);
+const bind = (target, pathText) => ({
+  get: () => read(target(), pathText),
+  set: (value) => put(target(), pathText, value),
+  unset: () => put(target(), pathText, undefined),
+});
+
+// ---------- sections ----------
+
+function terminalSection() {
+  const base = (key, label) =>
+    row(label, colorControl({
+      get: () => theme[key], fallback: () => shown(key),
+      set: (value) => { theme[key] = value; commit("theme"); },
+    }));
+  const ansi = el("div", { className: "ansi" });
+  for (let i = 0; i < 16; i++) {
+    const picker = el("input", { type: "color", title: `${i < 8 ? "" : "bright "}${ANSI_NAMES[i % 8]}` });
+    picker.oninput = () => { theme.ansi[i] = picker.value; commit("theme"); };
+    refreshers.push(() => { picker.value = rgb(theme.ansi[i]); });
+    ansi.append(picker);
+  }
+  ANSI_NAMES.forEach((name) => ansi.append(el("span", { textContent: name })));
+  return section("Terminal", true,
+    base("background", "Background"), base("foreground", "Text"), base("cursor", "Cursor"), base("selection", "Selection"),
+    heading("16 colors, normal then bright"), ansi);
+}
+
+function panelSection() {
+  const body = [];
+  for (const [title, rows] of PANEL_GROUPS) {
+    body.push(heading(title));
+    for (const [key, label] of rows) {
+      body.push(row(label, colorControl({
+        alpha: true,
+        get: () => theme.colors?.[key],
+        fallback: () => shown(key),
+        set: (value) => { (theme.colors ??= {})[key] = value; commit("theme"); },
+        unset: () => { delete theme.colors?.[key]; commit("theme"); },
+      }), key));
+    }
+  }
+  return section("Panels", true, ...body);
+}
+
+function typeSection() {
+  const root = () => layout;
+  const number = (key, label, min, max, step, fallback) =>
+    row(label, numberControl({ ...bind(root, key), min, max, step, fallback }));
+  return section("Type", false,
+    row("Terminal font", fontControl({ ...bind(root, "font"), placeholder: "JetBrains Mono" })),
+    number("font_size", "Size", 9, 24, 1, 14),
+    number("font_weight", "Weight", 100, 900, 100, 500),
+    number("font_weight_bold", "Bold weight", 100, 900, 100, 700),
+    number("terminal_line_height", "Line height", 0.8, 2, 0.05, 1),
+    number("terminal_cell_width", "Letter spacing", 0.8, 2, 0.05, 1),
+    row("Interface font", fontControl({ ...bind(root, "ui_font"), placeholder: "Geist" })));
+}
+
+function paneSection() {
+  const owner = paneOwner();
+  if (!owner) return null;
+  const pane = () => (paneOwner().content.pane ??= {});
+  const number = (key, label, min, max, step, fallback) =>
+    row(label, numberControl({ ...bind(pane, key), min, max, step, fallback }));
+  const padding = (index, label) =>
+    row(label, numberControl({
+      min: 0, max: 40, fallback: 0,
+      get: () => [].concat(layout.terminal_padding ?? 0)[index] ?? [].concat(layout.terminal_padding)[0],
+      set: (value) => {
+        const pair = [].concat(layout.terminal_padding ?? 0);
+        if (pair.length === 1) pair.push(pair[0]);
+        pair[index] = value;
+        layout.terminal_padding = pair;
+        commit("layout");
+      },
+    }));
+  return section("Panes", false,
+    number("gap", "Gap between panes", 0, 32, 1, 0),
+    number("radius", "Corner radius", 0, 24, 1, 0),
+    row("Background", colorRefControl({ ...bind(pane, "background"), none: true })),
+    heading("Border"),
+    number("border.width", "Width", 0, 6, 1, 0),
+    row("Color", colorRefControl(bind(pane, "border.color"))),
+    heading("Focused pane"),
+    number("focus.width", "Width", 0, 6, 1, 0),
+    row("Color", colorRefControl(bind(pane, "focus.color"))),
+    number("veil", "Fade other panes", 0, 1, 0.05, 0),
+    heading("Header"),
+    number("header.height", "Height", 18, 56, 1, 30),
+    row("Shown", choiceControl({ ...bind(pane, "header.reveal"), choices: [["always", "Always"], ["hover", "On hover"]] })),
+    heading("Terminal"),
+    padding(0, "Padding, top and bottom"), padding(1, "Padding, sides"),
+    row("Opacity", numberControl({ ...bind(() => layout, "terminal_opacity"), min: 0, max: 1, step: 0.05, fallback: 1 })));
+}
+
+function backgroundControl(node) {
+  const kind = () => {
+    const value = node().background;
+    return value == null ? "" : typeof value === "string" ? "color" : value.gradient ? "gradient" : "other";
+  };
+  const select = el("select");
+  for (const [value, label] of [["", "None"], ["color", "Color"], ["gradient", "Gradient"]]) select.append(el("option", { value, textContent: label }));
+  const color = colorRefControl({
+    get: () => (typeof node().background === "string" ? node().background : null),
+    set: (value) => put(node(), "background", value ?? "canvas"),
+  });
+  const stop = (index) => colorControl({
+    alpha: true,
+    get: () => node().background?.gradient?.[index],
+    set: (value) => { node().background.gradient[index] = value; commit("layout"); },
+  });
+  const angle = numberControl({
+    min: 0, max: 360, step: 5, fallback: 180,
+    get: () => node().background?.angle,
+    set: (value) => { node().background.angle = value; commit("layout"); },
+  });
+  const colorRow = row("Color", color);
+  const gradientRows = [row("From", stop(0)), row("To", stop(1)), row("Angle", angle)];
+  const refresh = () => {
+    const now = kind();
+    select.value = now === "other" ? "" : now;
+    colorRow.style.display = now === "color" ? "" : "none";
+    gradientRows.forEach((r) => { r.style.display = now === "gradient" ? "" : "none"; });
+  };
+  select.onchange = () => {
+    const before = resolve(typeof node().background === "string" ? node().background : null) ?? shown("canvas") ?? "#202020";
+    if (select.value === "") put(node(), "background", undefined);
+    else if (select.value === "color") put(node(), "background", "canvas");
+    else put(node(), "background", { gradient: [rgb(before), rgb(shown("accent") ?? "#000000")], angle: 180 });
+    refreshAll();
+  };
+  refreshers.push(refresh);
+  queueMicrotask(refresh);
+  return [row("Background", el("div", { className: "ctl" }, select)), colorRow, ...gradientRows];
+}
+
+function blocksSection() {
+  const node = () => nodeById(selectedNode);
+  const picker = el("select");
+  for (const item of nodes()) {
+    const what = item.content?.mod ?? (item.content?.tab ? "panes" : item.type);
+    picker.append(el("option", { value: item.id, textContent: item.id === what ? item.id : `${item.id} · ${what}` }));
+  }
+  picker.value = selectedNode;
+  picker.onchange = () => { selectedNode = picker.value; refreshAll(); };
+  const number = (key, label, min, max, fallback) =>
+    row(label, numberControl({ ...bind(node, key), min, max, fallback }));
+  const padding = row("Padding", numberControl({
+    min: 0, max: 48, fallback: 0,
+    get: () => [].concat(node().padding ?? [])[0],
+    set: (value) => put(node(), "padding", value),
+    unset: () => put(node(), "padding", undefined),
+  }));
+  const forSplits = [
+    number("gap", "Gap between children", 0, 32, 0),
+    heading("Divider"),
+    number("divider.width", "Width", 0, 6, 0),
+    row("Color", colorRefControl({ ...bind(node, "divider.color"), none: true })),
+    row("On hover", colorRefControl({ ...bind(node, "divider.hover"), none: true })),
+  ];
+  refreshers.push(() => {
+    const split = node().type === "row" || node().type === "column";
+    forSplits.forEach((r) => { r.style.display = split ? "" : "none"; });
+  });
+  const blur = el("input", { type: "checkbox" });
+  blur.onchange = () => put(layout, "window_blur", blur.checked ? true : undefined);
+  refreshers.push(() => { blur.checked = Boolean(layout.window_blur); });
+  return section("Layout blocks", false,
+    row("Block", el("div", { className: "ctl" }, picker)),
+    ...backgroundControl(node),
+    number("radius", "Corner radius", 0, 32, 0),
+    padding,
+    row("Shadow", choiceControl({
+      get: () => node().shadow ?? "",
+      set: (value) => put(node(), "shadow", value || undefined),
+      choices: [["", "None"], ["sm", "Small"], ["md", "Medium"], ["lg", "Large"]],
+    })),
+    heading("Border"),
+    number("border.width", "Width", 0, 6, 0),
+    row("Color", colorRefControl({ ...bind(node, "border.color"), none: true })),
+    ...forSplits,
+    heading("Window"),
+    row("Blur what's behind", el("div", { className: "ctl" }, el("label", { className: "check" }, blur))));
+}
+
+// ---------- the picture and its views ----------
+
+function buildViews() {
+  const bar = $("views");
+  bar.replaceChildren();
+  for (const node of nodes()) {
+    if (node.type === "stack" && node.children?.length > 1) {
+      const seg = el("div", { className: "seg" });
+      for (const child of node.children) {
+        const button = el("button", { textContent: child.id, className: child.id === node.active ? "on" : "" });
+        button.onclick = () => {
+          node.active = child.id;
+          [...seg.children].forEach((b) => b.classList.toggle("on", b === button));
+          post("/do", { command: "layout.select", args: { stack: node.id, child: child.id } });
+        };
+        seg.append(button);
+      }
+      bar.append(seg);
+    } else if ("hidden" in node) {
+      const seg = el("div", { className: "seg" });
+      const button = el("button", { textContent: node.id, className: node.hidden ? "" : "on" });
+      button.onclick = () => {
+        node.hidden = !node.hidden;
+        button.classList.toggle("on", !node.hidden);
+        post("/do", { command: node.hidden ? "layout.hide" : "layout.show", args: { id: node.id } });
+      };
+      seg.append(button);
+      bar.append(seg);
+    }
+  }
+}
+
+function showShot(version) {
+  if (!version) return;
+  const next = new Image();
+  next.onload = () => {
+    $("shot").src = next.src;
+    $("shot").style.display = "block";
+    $("waiting").style.display = "none";
+  };
+  next.src = `/shot.png?v=${version}`;
+}
+$("shot").onclick = () => post("/refresh");
+
+// ---------- start from, save ----------
+
+function fillBases() {
+  const select = $("base");
+  const list = (probe?.themes ?? []).filter((t) => t.name !== LAB);
+  const names = [...list.filter((t) => t.light), ...list.filter((t) => !t.light)].map((t) => t.name);
+  if ([...select.options].map((o) => o.value).join() === ["", ...names].join()) return;
+  const group = (label, light) => {
+    const options = list.filter((t) => Boolean(t.light) === light).map((t) => el("option", { value: t.name, textContent: t.name }));
+    return options.length ? el("optgroup", { label }, ...options) : null;
+  };
+  select.replaceChildren(...[el("option", { value: "", textContent: "Choose a theme…" }), group("Light", true), group("Dark", false)].filter(Boolean));
+  const fonts = $("fonts") ?? document.body.appendChild(el("datalist", { id: "fonts" }));
+  fonts.replaceChildren(...(probe?.fonts ?? []).map((name) => el("option", { value: name })));
+}
+
+// Take a theme's terminal colors, let Herdr derive the panel colors from them,
+// then pin only the panel colors where the theme differs from what Herdr derived.
+async function startFrom(colors) {
+  theme = {
+    background: rgb(colors.background),
+    foreground: rgb(colors.terminal_foreground ?? colors.foreground),
+    selection: rgb(colors.selection),
+    cursor: rgb(colors.cursor ?? colors.foreground),
+    ansi: Array.from({ length: 16 }, (_, i) => rgb(colors[`ansi${i}`])),
+    colors: {},
+  };
+  layout.theme = LAB;
+  refreshAll();
+  // The theme file has to exist before the layout names it.
+  await putNow("theme");
+  await layoutShown(6000);
+  for (const key of PANEL_KEYS) {
+    if (colors[key] && shown(key) && colors[key].toLowerCase() !== shown(key).toLowerCase()) theme.colors[key] = colors[key];
+  }
+  if (Object.keys(theme.colors).length) commit("theme");
+  refreshAll();
+}
+
+$("base").onchange = async () => {
+  const picked = probe?.themes?.find((t) => t.name === $("base").value);
+  if (picked) await startFrom(picked.colors);
+  $("base").value = "";
+};
+
+// Ghostty's themes: type to search, pick one to start from it.
+let catalog = [];
+function fillCatalog() {
+  const kind = $("catalog-kind").value;
+  const list = catalog.filter((t) => !kind || (kind === "light") === t.light);
+  $("catalog-names").replaceChildren(...list.map((t) => el("option", { value: t.name })));
+  $("catalog").placeholder = `Search ${list.length} themes…`;
+}
+$("catalog-kind").onchange = fillCatalog;
+$("catalog").oninput = async () => {
+  const picked = catalog.find((t) => t.name === $("catalog").value);
+  if (!picked) return;
+  $("catalog").value = "";
+  $("catalog").blur();
+  await startFrom(picked.colors);
+};
+
+$("save").onclick = async () => {
+  const result = await post("/save", { name: $("name").value.trim(), look: $("look").checked });
+  $("saved").classList.toggle("bad", Boolean(result.error));
+  $("saved").textContent = result.error ?? `Saved ${result.written.join(" and ")}`;
+};
+
+// ---------- start ----------
+
+function build() {
+  refreshers = [];
+  $("sections").replaceChildren(...[terminalSection(), panelSection(), typeSection(), paneSection(), blocksSection()].filter(Boolean));
+  buildViews();
+  queueMicrotask(refreshAll);
+}
+
+async function start() {
+  const state = await (await fetch("/state")).json();
+  ({ layout, theme, probe } = state);
+  $("look-label").textContent = `Also save the look into layouts/${state.layoutName}.json`;
+  $("look-line").style.display = state.canSaveLook ? "" : "none";
+  $("look").checked = state.canSaveLook;
+  $("problems").textContent = state.problems.join("\n");
+  showShot(state.shot);
+  fillBases();
+
+  const events = new EventSource("/events");
+  events.addEventListener("shot", (event) => showShot(JSON.parse(event.data)));
+  events.addEventListener("problems", (event) => { $("problems").textContent = JSON.parse(event.data).join("\n"); });
+  events.addEventListener("probe", async (event) => {
+    const first = !probe;
+    probe = JSON.parse(event.data);
+    fillBases();
+    if (!theme && first) { await startFrom(probe.theme); build(); }
+    else refreshAll();
+  });
+
+  catalog = await (await fetch("/catalog")).json();
+  $("catalog-line").hidden = catalog.length === 0;
+  fillCatalog();
+
+  if (theme) build();
+  else if (probe) { await startFrom(probe.theme); build(); }
+}
+start();
+</script>
+</body>
+</html>

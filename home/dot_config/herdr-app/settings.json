@@ -3,6 +3,5 @@
   "sounds": {
     "enabled": false
   },
-  "minimum_contrast": 1,
-  "appearance": "dark"
+  "minimum_contrast": 1
 }
