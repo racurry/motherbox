@@ -13,6 +13,8 @@
 {{ if and (eq .profile "personal") (eq .machine "mini") }}
 # Obsidian Sync plist hash: {{ includeTemplate "Library/LaunchAgents/net.aaroncurry.motherbox.obsidian-sync.plist.tmpl" . | sha256sum }}
 # Obsidian Sync runner hash: {{ include (joinPath .chezmoi.workingTree "scripts/apps/obsidian/sync.sh") | sha256sum }}
+# cass incremental plist hash: {{ includeTemplate "Library/LaunchAgents/com.dicklesworthstone.cass.incremental.plist.tmpl" . | sha256sum }}
+# cass nightly plist hash: {{ includeTemplate "Library/LaunchAgents/com.dicklesworthstone.cass.nightly.plist.tmpl" . | sha256sum }}
 {{ end }}
 # Script hash: {{ include (joinPath .chezmoi.workingTree "scripts/utils/launchagents.sh") | sha256sum }}
 set -euo pipefail
@@ -20,6 +22,7 @@ set -euo pipefail
 labels=(net.aaroncurry.motherbox.nightly-maintenance net.aaroncurry.motherbox.game-mode-off net.aaroncurry.motherbox.ssh-auth-sock)
 {{ if and (eq .profile "personal") (eq .machine "mini") }}
 labels+=(net.aaroncurry.motherbox.obsidian-sync)
+labels+=(com.dicklesworthstone.cass.incremental com.dicklesworthstone.cass.nightly)
 {{ end }}
 
 "$CHEZMOI_WORKING_TREE/scripts/utils/launchagents.sh" "${labels[@]}"
