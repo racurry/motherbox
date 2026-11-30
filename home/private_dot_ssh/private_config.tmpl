@@ -17,6 +17,24 @@ Host github.com
     IdentityFile ~/.ssh/id_ed25519_mini
     IdentityAgent none
     UseKeychain yes
+
+# Steel: same local key, so unattended jobs (cass session sync) can connect
+# without a 1Password approval prompt.
+Host steel.local
+    User aaron
+    IdentitiesOnly yes
+    IdentityFile ~/.ssh/id_ed25519_mini
+    IdentityAgent none
+    UseKeychain yes
+{{- end }}
+{{ if eq $machine "laptop" }}
+# Eradicator: use the local laptop key, not the 1Password agent. Same ordering
+# rule as the mini's blocks. The private key must already exist on the machine.
+Host eradicator.local
+    User aaron
+    IdentitiesOnly yes
+    IdentityFile ~/.ssh/id_ed25519_steel
+    IdentityAgent none
 {{- end }}
 
 # 1Password SSH Agent

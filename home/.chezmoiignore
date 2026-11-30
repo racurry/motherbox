@@ -8,3 +8,9 @@ README.md
 
 # Machine-local secrets, sourced by ~/.zshenv
 .config/zsh/env.local.zsh
+
+# authorized_keys is managed on the personal laptop and mini, which accept each
+# other's local keys. Everywhere else the file is left alone.
+{{ if ne (.profile | default "personal") "personal" }}
+.ssh/authorized_keys
+{{ end }}

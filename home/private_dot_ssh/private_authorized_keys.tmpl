@@ -1,0 +1,9 @@
+{{- $machine := index . "machine" | default "" -}}
+{{- if eq $machine "laptop" -}}
+# The mini's local key. Forwarding and terminals are off: it is used by
+# unattended jobs on the mini (cass session sync), not for logging in.
+restrict ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJDx0GeT+Ug4NTDUOMIHKdLg2GpoFPWXt5gqDUqOLMhe mac-mini-github
+{{- else if eq $machine "mini" -}}
+# The laptop's local key.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF+c7ydYJmpLwYcUadc38Dtgvs1Nk8WA8lseF3UuNmk8 steel-local
+{{- end }}
