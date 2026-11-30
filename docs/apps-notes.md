@@ -31,6 +31,40 @@ Get an API token
 4. Select which bases/workspaces the token can access
 5. Copy the token (shown only once)
 
+## cass
+
+[`cass`](https://github.com/Dicklesworthstone/coding_agent_session_search)
+searches the session history of every coding agent. The archive lives on the
+mini, which indexes its own sessions and pulls the laptop's over SSH.
+
+`cass` works from either machine. On the laptop it is `scripts/bin/cass`, which
+runs the command on the mini over SSH, so paths in results are paths on the
+mini.
+
+On the mini:
+
+- Homebrew installs `cass` and `rsync` from the mini Brewfile. Apple's rsync
+  splits remote paths at spaces and cannot copy socket files, so the sync
+  needs Homebrew's.
+- Two LaunchAgents, `com.dicklesworthstone.cass.incremental` (every 15
+  minutes) and `com.dicklesworthstone.cass.nightly` (03:00), keep the index
+  current and run the hourly sync. Motherbox owns them, not
+  `cass schedule install`, because they need Homebrew on `PATH`, the XDG
+  config location, and a raised Codex session size limit.
+- The laptop is the `steel` source in `~/.config/cass/sources.toml`. That file
+  is not managed by chezmoi. Paths that contain spaces must be absolute.
+- The sync connects with the mini's on-disk key, so the laptop needs Remote
+  Login on and must be awake on the home network.
+
+Grok Bot history stays on the machine that made it: `cass` refuses to index a
+remote copy because the app's folder also holds secrets.
+
+```sh
+cass schedule status                 # last run of each job
+cass sources sync --source steel     # pull from the laptop now
+cass sources doctor                  # connectivity and config
+```
+
 ## Codex
 
 `chezmoi apply` configures Codex after installing the CLI. The managed values
