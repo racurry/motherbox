@@ -4,7 +4,9 @@
 
 ## Formulae
 tap "eugenioenko/ttt"
-brew "eugenioenko/ttt/ttt"
+brew "eugenioenko/ttt/ttt", trusted: true
+tap "dicklesworthstone/tap"
+brew "dicklesworthstone/tap/cass", trusted: true
 brew "mise"
 brew "chezmoi"
 brew "fzf"
