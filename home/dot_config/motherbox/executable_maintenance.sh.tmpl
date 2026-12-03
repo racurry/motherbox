@@ -25,7 +25,7 @@ run_nightly() {
     "$REPO/scripts/bin/motherbox-status" --quiet
     ensure_launchagents_loaded net.aaroncurry.motherbox.game-mode-off net.aaroncurry.motherbox.ssh-auth-sock
 {{ if and (eq .profile "personal") (eq .machine "mini") }}
-    ensure_launchagents_loaded net.aaroncurry.motherbox.obsidian-sync
+    ensure_launchagents_loaded net.aaroncurry.motherbox.obsidian-sync net.aaroncurry.motherbox.messages-archive
     "$REPO/scripts/apps/claude-desktop/restart.sh"
 {{ end }}
 }

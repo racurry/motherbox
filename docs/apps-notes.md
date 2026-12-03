@@ -188,6 +188,33 @@ Quit Mailmate. Copy the custom keybindings file in.
 cp mailmate/Motherbox.plist /Applications/MailMate.app/Contents/Resources/KeyBindings/
 ```
 
+## Messages archive
+
+The personal Mac mini exports conversations involving members of the Contacts list
+`@auto - archive` to `~/Documents/100. Topics/Messages backups/YYYY-MM/`.
+Each monthly index links people to their direct and group chats. To browse in
+Chrome, drag the month folder onto Chrome and open `index.html` from the listing.
+
+The user LaunchAgent checks at login and at 4 AM local time. A successful run
+covers all completed days in America/Chicago and makes the next export due two
+calendar days later. Monthly coverage starts in November 2026. Each successful
+month is checkpointed so the next run can finish an interrupted backfill.
+Missing attachments trigger a download attempt in Messages before replacement.
+
+Apply the mini's personal chezmoi config in its logged-in user session. The job
+needs access to Messages, Contacts, and Documents on that Mac. Attachment downloads
+also use System Events to press the download controls in Messages. Check the
+first launch for macOS permission prompts and confirm the output under the
+LaunchAgent's own permissions:
+
+```sh
+launchctl print "gui/$(id -u)/net.aaroncurry.motherbox.messages-archive"
+tail -n 50 ~/Library/Logs/motherbox-messages-archive.log
+```
+
+To rebuild a particular month, run `scripts/apps/imessage-exporter/archive.py YYYY-MM`
+from the Motherbox checkout. The next scheduled check retries failed work.
+
 ## Obsidian
 
 `obsidian-headless` is installed through the managed mise config. On the
