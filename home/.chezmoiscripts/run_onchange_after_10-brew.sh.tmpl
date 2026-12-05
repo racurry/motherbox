@@ -6,8 +6,8 @@ set -euo pipefail
 
 # Thin hook: the real logic lives in scripts/apps/brew/bundle.sh so it can
 # also be run by hand. This wrapper only decides chezmoi policy: a partial
-# `brew bundle` failure (flaky download, upstream-broken cask, an MAS app that
-# needs a human) must not abort `chezmoi apply` and take the remaining scripts
+# `brew bundle` failure (such as a flaky download or upstream-broken cask)
+# must not abort `chezmoi apply` and take the remaining scripts
 # (mise, folders, launchagents, macOS defaults) down with it. Report loudly
 # and keep going; fix the offenders and re-run the script by hand (or
 # `mother setup -f`).

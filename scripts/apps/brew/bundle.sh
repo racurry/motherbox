@@ -23,9 +23,10 @@ fi
 # apply, mother) can't rely on that being set.
 BREWFILE="${HOME}/.config/homebrew/Brewfile"
 
-# Entries that can't install without a human (Mac App Store apps, sudo/GUI
-# casks) are skipped via HOMEBREW_BUNDLE_*_SKIP, which `mother` sets in the
-# environment for unattended runs. This script stays unaware of that policy.
+# The App Store owns App Store app updates. Keep its app IDs in the Brewfile
+# for inventory, and exclude them from Motherbox's bundle runs.
+mas_ids=$(sed -n 's/^mas *"[^"]*" *, *id: *\([0-9][0-9]*\).*/\1/p' "$BREWFILE" | paste -sd ' ' -)
+export HOMEBREW_BUNDLE_MAS_SKIP="${HOMEBREW_BUNDLE_MAS_SKIP:-} ${mas_ids}"
 #
 # `brew bundle` installs everything it can and exits non-zero if any single
 # entry fails; that exit code is passed through so callers decide whether a

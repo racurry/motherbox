@@ -139,7 +139,7 @@ run_forced_brew_bundle() {
     fi
 
     printf "Running brew bundle explicitly\n"
-    SUDO_ASKPASS="$SUDO_ASKPASS_HELPER" brew bundle --file="$brewfile"
+    SUDO_ASKPASS="$SUDO_ASKPASS_HELPER" "${REPO_ROOT}/scripts/apps/brew/bundle.sh"
 }
 
 # ==========================================================================

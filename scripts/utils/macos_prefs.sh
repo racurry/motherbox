@@ -102,6 +102,9 @@ echo "==> macOS: system preferences (root)"
 echo "Disable automatic display brightness adjustment"
 /usr/bin/sudo defaults write /Library/Preferences/com.apple.iokit.AmbientLightSensor "Automatic Display Enabled" -bool false
 
+echo "Enable automatic Mac App Store app updates"
+/usr/bin/sudo /usr/bin/defaults write /Library/Preferences/com.apple.commerce AutoUpdate -bool true
+
 # ==========================================================================
 # User-level preferences
 # ==========================================================================

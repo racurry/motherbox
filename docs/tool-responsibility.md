@@ -6,6 +6,7 @@
   - `brew` managed runtimes will conflict with my intentionally installed runtimes - keep them out of brew. Eg, `yamllint` pulls in a brew managed python, so it goes in `mise`.
   - Some tools ship updates multiple times a day. Eg, `gemini`. Using brew introduces lag in staying up to date, so use `mise` when there is no first-party installer.
 - **native installs**: use a first-party installer when it owns installation and updates without pulling in a managed runtime. Script if possible, manual download if not. Eg, `brew` itself, `claude`, `codex`, `atuin`, `rustup`.
+- **Mac App Store**: `mother setup` enables Automatic Updates in the App Store. The Brewfile records App Store apps for inventory. The App Store handles installation and updates.
 
 `Mise` is the default owner of runtimes, language versions, language toolchains, and tools that execute or compile project code. Use `mise` for everything, except for:
 
