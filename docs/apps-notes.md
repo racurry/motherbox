@@ -79,13 +79,18 @@ to update individual keys; Codex retains control of the rest of
 `~/.codex/config.toml`. The hook reruns when its values or the Python script
 change. Start a new Codex session after applying settings.
 
-## Grok
+## Grok Build
 
-`chezmoi apply` writes Grok settings through
+Homebrew installs the desktop app from the `grok-build-app` cask. Use
+`grok-build` to open a project in the desktop app and `grok` to start a
+terminal session. The [Grok Build installer](https://docs.grok.com/build/whats-new#how-to-update)
+provides the unified terminal CLI. Check it with `grok --version` (2.x).
+
+`chezmoi apply` writes terminal settings through
 `home/.chezmoiscripts/run_onchange_after_47-grok.sh.tmpl`. The hook calls
 `scripts/apps/grok/configure.py`, which updates those keys in
 `~/.grok/config.toml` and leaves every other setting in place. The hook
-reruns when its values or the Python script change. Start a new Grok
+reruns when its values or the Python script change. Start a new terminal
 session after applying settings.
 
 On `personal` machines the shell uses the agent Git and GitHub identity.
