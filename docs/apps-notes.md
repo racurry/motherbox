@@ -261,6 +261,8 @@ per-project host setup override; it does not set the global default.
 
 Point the script command location to `scripts/apps/raycast/`
 
+`Celestial Caverns Ore` fuzzy-matches an ore name and opens its page on the [Celestial Caverns wiki](https://celestialcaverns.miraheze.org). The ore list comes from the wiki's `Category:Ores` and is cached for a week in `~/Library/Caches/motherbox/`. Give it an alias such as `ore` in Raycast settings. `--refresh` re-fetches the list; `-n <query>` shows matches without opening anything.
+
 ## Readwise
 
 Unofficial "readwise-enhanced" API server adds more functionality than official one. Get API token from https://readwise.io/access_token
