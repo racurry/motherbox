@@ -31,6 +31,27 @@ Get an API token
 4. Select which bases/workspaces the token can access
 5. Copy the token (shown only once)
 
+## Antigravity
+
+The Antigravity CLI (`agy`) has no native environment-variable config, and its
+terminal sandbox blocks `~/.config` by default. On `personal` machines, two
+pieces wire up the agent Git and GitHub identity:
+
+- `home/dot_config/zsh/exact_zshrc.d/99-profile.zsh.tmpl` defines an `agy`
+  shell function that sets `GIT_CONFIG_GLOBAL` and `GH_CONFIG_DIR` for that
+  invocation while leaving the surrounding shell untouched.
+- `home/dot_gemini/antigravity-cli/modify_private_settings.json.tmpl` adds
+  `read_file(~/.config/git/config_agent)` to `permissions.allow` in
+  `~/.gemini/antigravity-cli/settings.json` so sandboxed `git` commands can
+  read the agent config. All other settings and permission rules stay intact.
+  On non-`personal` profiles, it removes that rule.
+
+The status line script is `~/.gemini/antigravity-cli/statusline.sh`
+(`home/dot_gemini/antigravity-cli/executable_statusline.sh`), stacked with the
+built-in status line via `modify_private_settings.json.tmpl`. It shows the
+model, context usage, git branch, and active git/GitHub identity for the
+session.
+
 ## cass
 
 [`cass`](https://github.com/Dicklesworthstone/coding_agent_session_search)
@@ -134,17 +155,17 @@ The next login or explicit reload of the job will force it off again.
 
 ## GitHub agent identity
 
-On `personal`-profile machines, Claude Code, Codex, and Grok shell commands
-act as a separate agent GitHub account: commits, pushes, PRs, and comments
-belong to it. A normal terminal acts as `racurry`. On the `firsthand`
-profile, agents act as the work account.
+On `personal`-profile machines, Antigravity CLI (`agy`), Claude Code, Codex,
+and Grok shell commands act as a separate agent GitHub account: commits,
+pushes, PRs, and comments belong to it. A normal terminal acts as `racurry`.
+On the `firsthand` profile, agents act as the work account.
 
 The agent account is `despairbots`. Its name and noreply email are defined in
 `home/dot_config/git/config_agent`. This file only takes effect when selected
 by `GIT_CONFIG_GLOBAL` or explicitly included by another Git config.
 
-Two environment variables in Claude's settings and in Codex and Grok's
-`shell_environment_policy.set` do this:
+Two environment variables—in Claude's settings, in Codex and Grok's
+`shell_environment_policy.set`, and in the `agy` shell wrapper—do this:
 
 - `GIT_CONFIG_GLOBAL` loads `~/.config/git/config_agent`, which sets the
   agent's name and email, turns signing off, and sends GitHub traffic over

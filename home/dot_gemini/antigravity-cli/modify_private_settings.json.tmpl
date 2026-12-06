@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Merge Motherbox's Antigravity CLI settings into live settings.json."""
+
+import copy
+import json
+import sys
+
+RULE = {{ printf "read_file(%s)" (joinPath .chezmoi.homeDir ".config/git/config_agent") | toJson }}
+ENABLE_AGENT_READ = {{ if eq (.profile | default "personal") "personal" }}True{{ else }}False{{ end }}
+STATUS_LINE = {
+    "type": "command",
+    "command": "~/.gemini/antigravity-cli/statusline.sh",
+    "stack_with_default": True,
+}
+
+raw = sys.stdin.read()
+current = json.loads(raw) if raw.strip() else {}
+updated = copy.deepcopy(current)
+
+status_line = updated.get("statusLine")
+if not isinstance(status_line, dict):
+    status_line = {}
+status_line.update(STATUS_LINE)
+updated["statusLine"] = status_line
+
+allow = list(updated.get("permissions", {}).get("allow", []))
+if ENABLE_AGENT_READ:
+    if RULE not in allow:
+        allow.append(RULE)
+else:
+    allow = [r for r in allow if r != RULE]
+
+if allow:
+    updated.setdefault("permissions", {})["allow"] = allow
+elif "permissions" in updated:
+    updated["permissions"].pop("allow", None)
+    if not updated["permissions"]:
+        del updated["permissions"]
+
+if updated == current:
+    sys.stdout.write(raw)
+else:
+    json.dump(updated, sys.stdout, indent=2)
+    sys.stdout.write("\n")
