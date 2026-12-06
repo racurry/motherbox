@@ -1,4 +1,12 @@
 {{- $profile := index . "profile" | default "personal" -}}
-{{ if eq $profile "firsthand" }}
+{{- if eq $profile "firsthand" }}
 {{ template "firsthand.zsh.tmpl" . }}
-{{ end }}
+{{- else if eq $profile "personal" }}
+# Run Antigravity CLI with the agent Git and GitHub identity.
+agy() {
+  GIT_CONFIG_GLOBAL="${GIT_CONFIG_GLOBAL:-$HOME/.config/git/config_agent}" \
+  GH_CONFIG_DIR="${GH_CONFIG_DIR:-$HOME/.config/gh-agent}" \
+  command agy "$@"
+}
+{{- end }}
+
