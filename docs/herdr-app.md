@@ -4,6 +4,8 @@
 
 Motherbox's own [herdr-app](https://herdr.dev/) layout and mods. Herdr's guide for everything else is `~/.config/herdr-app/AGENTS.md`.
 
+The app itself comes from the `herdr-app` Homebrew cask in the [global Brewfile](../home/.chezmoitemplates/brew/global.Brewfile), so every machine gets it. The cask links the `herdr-app` CLI onto PATH, and the app updates itself.
+
 ## What's here
 
 All of it lives in [`home/dot_config/herdr-app/`](../home/dot_config/herdr-app/) and reaches `~/.config/herdr-app/` through `chezmoi apply`.
