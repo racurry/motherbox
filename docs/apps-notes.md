@@ -261,6 +261,10 @@ per-project host setup override; it does not set the global default.
 
 Point the script command location to `scripts/apps/raycast/`
 
+Custom extensions live in `scripts/apps/raycast-extensions/`, outside the script command folder so their `node_modules` stay out of Raycast's script scan. Install one once with `npm install && npm run dev` in its folder; Raycast keeps it after you stop the dev server. Re-run that after pulling changes to it.
+
+- `celestial-caverns`: **Search Ores** lists every ore on the [Celestial Caverns wiki](https://celestialcaverns.miraheze.org) (`Category:Ores`) with its icon, filters as you type, and opens the page. The list is cached and refreshed in the background; ⌘R reloads it.
+
 ## Readwise
 
 Unofficial "readwise-enhanced" API server adds more functionality than official one. Get API token from https://readwise.io/access_token
