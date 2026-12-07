@@ -13,7 +13,11 @@
     "filesystem": {
       // Extra writable paths beyond the project directory.
       "allowWrite": [
-        "~/.worktrees"
+        "~/.worktrees",
+        // pnpm store, cache and state; XDG dirs are set, so pnpm uses these.
+        "~/.local/share/pnpm",
+        "~/.cache/pnpm",
+        "~/.local/state/pnpm"
       ]
     },
 
