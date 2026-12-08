@@ -3,6 +3,7 @@
 ## Formulae
 tap "dicklesworthstone/tap"
 brew "dicklesworthstone/tap/cass", trusted: true
+brew "ntfy" # scripts/apps/mini-apps listener
 brew "rsync"
 
 ## Casks
