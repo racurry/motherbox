@@ -1,0 +1,38 @@
+{{- if and (eq .profile "personal") (eq .machine "mini") -}}
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>net.aaroncurry.motherbox.mini-apps</string>
+
+	<key>ProgramArguments</key>
+	<array>
+		<string>{{ .chezmoi.workingTree }}/scripts/apps/mini-apps/listen.sh</string>
+	</array>
+
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- Restart if ntfy dies; stay stopped when listen.sh exits 0 because
+	     ~/.config/mini-apps/secret.env is missing. -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+
+	<key>StandardOutPath</key>
+	<string>{{ .chezmoi.homeDir }}/Library/Logs/motherbox-mini-apps.log</string>
+	<key>StandardErrorPath</key>
+	<string>{{ .chezmoi.homeDir }}/Library/Logs/motherbox-mini-apps.error.log</string>
+</dict>
+</plist>
+{{- end -}}

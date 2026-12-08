@@ -214,6 +214,14 @@ Quit Mailmate. Copy the custom keybindings file in.
 cp mailmate/Motherbox.plist /Applications/MailMate.app/Contents/Resources/KeyBindings/
 ```
 
+## mini-apps
+
+The mini opens or quits allow-listed apps (Claude, Codex, Cursor, Ollama, LM
+Studio) when a message like `open claude` arrives on a private ntfy.sh topic.
+`scripts/apps/mini-apps/README.md` covers setup, triggering, the allow list and
+rotating the topic. The topic lives in `~/.config/mini-apps/secret.env` on the
+mini, outside the repo.
+
 ## Obsidian
 
 `obsidian-headless` is installed through the managed mise config. On the
