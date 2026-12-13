@@ -8,6 +8,9 @@
     },
     "scrollbarGlyphs": "blocks"
   },
+  "keyboard": {
+    "modifierKey": "control+super"
+  },
   "editor": {
     "tabSize": 4,
     "insertSpaces": true,

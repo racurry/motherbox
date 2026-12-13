@@ -4,7 +4,7 @@
 // ~/.claude/settings.json. Rules added via /permissions survive each apply.
 {
   "alwaysThinkingEnabled": true,
-  "autoMemoryEnabled": false,
+  "autoMemoryEnabled": true,
 
   // Keep session transcripts for 180 days before startup cleanup deletes them.
   "cleanupPeriodDays": 180,

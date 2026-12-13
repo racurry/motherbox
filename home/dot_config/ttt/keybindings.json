@@ -1,0 +1,5 @@
+[
+  { "key": "", "command": "terminal.toggle" },
+  { "key": "", "command": "terminal.fullscreen" },
+  { "key": "", "command": "terminal.new" }
+]

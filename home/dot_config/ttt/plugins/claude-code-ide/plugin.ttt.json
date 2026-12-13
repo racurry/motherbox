@@ -1,0 +1,14 @@
+{
+  "name": "claude-code-ide",
+  "displayName": "Claude Code",
+  "description": "Connects ttt to Claude Code's /ide: shares the selection, opens files and shows proposed diffs",
+  "version": "1.0.0",
+  "entry": "init.lua",
+  "api": 1,
+  "permissions": {
+    "commands": true,
+    "editor.read": true,
+    "events.editor": true,
+    "system.exec": ["node"]
+  }
+}

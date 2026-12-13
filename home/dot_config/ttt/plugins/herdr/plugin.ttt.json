@@ -1,0 +1,12 @@
+{
+  "name": "herdr",
+  "displayName": "Herdr",
+  "description": "Sends right-clicks to ttt when it runs in a Herdr terminal",
+  "version": "1.0.0",
+  "entry": "init.lua",
+  "api": 1,
+  "permissions": {
+    "system.env": true,
+    "system.exec": ["herdr-app"]
+  }
+}

@@ -10,17 +10,6 @@
 
     // Tools I never want Claude to reach for.
     "deny": [
-      "EnterPlanMode",
-      "DesignSync",
-      "NotebookEdit",
-      "ScheduleWakeup",
-      "CronCreate",
-      "CronDelete",
-      "CronList",
-      "RemoteTrigger",
-      "PushNotification",
-      "ListAgents",
-      "ReadNotifications"
     ],
 
     // Always prompt, even in auto mode.

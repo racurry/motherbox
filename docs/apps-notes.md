@@ -264,6 +264,37 @@ lets a terminal modify once that terminal has Full Disk Access. Grant it in
 **System Settings → Privacy & Security → Full Disk Access**, relaunch the
 terminal, then run the script. `mother setup` does not run it.
 
+## ttt
+
+### Integrated terminal
+
+ttt has no setting that removes its integrated terminal. [`home/dot_config/ttt/keybindings.json`](../home/dot_config/ttt/keybindings.json) clears its shortcuts (toggle, fullscreen, new terminal tab) so it never opens by accident; an entry with an empty `key` unbinds a command. The bottom panel still carries a Terminal tab, and the terminal commands stay in the menus and command palette.
+
+### Right-clicks in Herdr
+
+Herdr keeps right-clicks for its own terminal menu, even when the program in the terminal takes the mouse. The `herdr` plugin in [`home/dot_config/ttt/plugins/herdr/`](../home/dot_config/ttt/plugins/herdr/) runs `herdr-app do terminal.right_click --to program` for ttt's terminal at startup, so right-clicks open ttt's context menus. Shift+right-click opens Herdr's menu. The routing stays on that terminal after ttt exits and applies to any later program there that takes the mouse.
+
+### Claude Code `/ide`
+
+The `claude-code-ide` plugin in [`home/dot_config/ttt/plugins/claude-code-ide/`](../home/dot_config/ttt/plugins/claude-code-ide/) makes ttt an editor Claude Code can attach to. Open a folder in ttt, run `/ide` in a Claude Code session in that folder, and pick **ttt**. The status bar shows `✳ Claude` while a session is attached.
+
+- **Selection:** Claude sees the active file and the selected lines.
+- **Send Selection:** `Claude Code: Send Selection` in the command palette adds the file or selected lines to the prompt as an @-mention.
+- **Open file:** files Claude opens appear as ttt tabs.
+- **Diffs:** a proposed edit opens in a `Claude: <file>` tab. Answer it with `Claude Code: Accept Diff` or `Claude Code: Reject Diff` from the palette, or in Claude Code.
+
+ttt asks to approve the plugin's permissions the first time it loads. The plugin needs `node` on ttt's `PATH`.
+
+How it works:
+
+- Claude Code discovers editors through lock files in `~/.claude/ide/` and talks to them over a local WebSocket. ttt plugins cannot listen on a socket, so `init.lua` spawns `sidecar.mjs`, which runs the server and writes the lock file. The two exchange JSON lines over the sidecar's stdio.
+- `sidecar.mjs` is plain JavaScript with no dependencies so it runs under whatever `node` the current directory's mise config selects.
+- ttt plugins cannot read LSP diagnostics, so Claude gets none from ttt.
+- A plugin cannot close a diff tab unless it is the active tab. One diff tab is reused for every proposed edit, and it may stay open after an edit is answered in Claude Code.
+- ttt kills the sidecar on quit before it can remove its lock file. The next sidecar to start removes lock files whose editor has exited.
+
+Test changes headlessly with a throwaway config dir, as described in ttt's [plugin testing guide](https://tttedit.dev/guides/plugin-testing/). Load-time `ttt.log` calls are dropped; log from a timer or callback.
+
 ## VS Code
 
 Complete these steps after installation:
