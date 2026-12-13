@@ -270,6 +270,12 @@ terminal, then run the script. `mother setup` does not run it.
 
 ttt has no setting that removes its integrated terminal. [`home/dot_config/ttt/keybindings.json`](../home/dot_config/ttt/keybindings.json) clears its shortcuts (toggle, fullscreen, new terminal tab) so it never opens by accident; an entry with an empty `key` unbinds a command. The bottom panel still carries a Terminal tab, and the terminal commands stay in the menus and command palette.
 
+### Light and dark theme
+
+ttt has no setting to follow the system appearance. `settings.json` selects the theme `system`, and the `system-theme` plugin in [`home/dot_config/ttt/plugins/system-theme/`](../home/dot_config/ttt/plugins/system-theme/) keeps `~/.config/ttt/themes/system.json` a copy of `system-light.json` or `system-dark.json`, checking the macOS appearance every few seconds and reloading settings when it changes. `system.json` is generated and not managed by chezmoi.
+
+To use different themes, replace [`system-light.json` and `system-dark.json`](../home/dot_config/ttt/themes/) with any ttt theme file. They are ttt's Default Light and Default Dark.
+
 ### Right-clicks in Herdr
 
 Herdr keeps right-clicks for its own terminal menu, even when the program in the terminal takes the mouse. The `herdr` plugin in [`home/dot_config/ttt/plugins/herdr/`](../home/dot_config/ttt/plugins/herdr/) runs `herdr-app do terminal.right_click --to program` for ttt's terminal at startup, so right-clicks open ttt's context menus. Shift+right-click opens Herdr's menu. The routing stays on that terminal after ttt exits and applies to any later program there that takes the mouse.

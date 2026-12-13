@@ -1,0 +1,14 @@
+{
+  "name": "system-theme",
+  "displayName": "System Theme",
+  "description": "Switches between a light and a dark theme with the macOS appearance",
+  "version": "1.0.0",
+  "entry": "init.lua",
+  "api": 1,
+  "permissions": {
+    "commands": true,
+    "fs.read": ["{config}/themes"],
+    "fs.write": ["{config}/themes"],
+    "system.exec": ["defaults"]
+  }
+}
