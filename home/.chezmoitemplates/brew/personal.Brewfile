@@ -17,7 +17,6 @@ cask "orbstack"
 
 ## Mac store apps
 mas "Contacts Sync", id: 451691288
-mas "Health Auto Export", id: 1115567069
 mas "Parachute", id: 6748614170
 mas "Rapidmg", id: 6451349778
 mas "Xcode", id: 497799835
