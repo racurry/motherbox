@@ -83,7 +83,8 @@ The sidebar is tabbed: a `stack` holding `ya-spaces` as a carousel and `t3-inbox
 | `cmd-shift-b` | Switch between the spaces and agents tabs |
 | `cmd-g` | Go to a group: type to narrow the groups, Enter to show one |
 | `cmd-shift-g` | Show all groups |
-| `cmd-alt-right`, `cmd-alt-left` | Next and previous stop of the group filter |
+| `cmd-ctrl-]`, `cmd-ctrl-[` | Next and previous stop of the group filter |
+| `cmd-alt-left` | Hide or show the sidebar |
 | `cmd-shift-f` | Search the spaces |
 
 ### Sidebar commands (`ya-sidebar`)
