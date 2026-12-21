@@ -1,0 +1,5 @@
+# Keep package contents in the shared pnpm store, with node_modules symlinking
+# into it. A package that ships a .idea or .vscode folder then installs inside
+# the Claude sandbox, which blocks writes to those folders under a project.
+# A project opts out with `virtualStoreType: project` in pnpm-workspace.yaml.
+virtualStoreType: global
