@@ -22,6 +22,8 @@
     },
 
     "network": {
+      // Let dev servers and test runners bind localhost ports.
+      "allowLocalBinding": true,
       // 1Password SSH agent, for git signing and ssh.
       "allowUnixSockets": [
         "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
