@@ -1056,13 +1056,21 @@ export default class Spaces extends View {
       .when(rows.length === 0, (el) => el.child(div().p(8).text_center().text_color(t.dim).child("No matching groups.")));
   }
 
+  // Runs a popup's action, then closes the popup. Closing it ends this copy and
+  // whatever it is still waiting on, so the action finishes first.
+  thenClose(overlay, action) {
+    if (this.closing) return;
+    this.closing = true;
+    Promise.resolve().then(action).catch(() => {}).then(() => closeOverlay(overlay));
+  }
+
   // The machines a group's new space can be made on.
   machineMenuView(t) {
     const { id, on, overlay } = this.machineMenu;
     return v_flex().id("machine-menu").w_full().p(5).gap(1).bg(t.popover).text_color(t.foreground).text_size(12.5)
       .child(div().px(8).pt(4).pb(2).text_size(11).text_color(t.dim).child("New space on"))
       .children(on.map((m) => h_flex().id(`machine-menu-${m}`).h(30).px(8).gap(9).items_center().rounded(6).cursor_pointer()
-        .hover((s) => s.bg(t.hover)).on_click(() => { closeOverlay(overlay); newSpaceIn(m, id); })
+        .hover((s) => s.bg(t.hover)).on_click(() => this.thenClose(overlay, () => newSpaceIn(m, id)))
         .child(svg("mods/workspace-chrome/server.svg").size(13).flex_none().text_color(t.muted))
         .child(div().flex_1().truncate().child(m))));
   }
@@ -1129,7 +1137,7 @@ export default class Spaces extends View {
     const { list, host, group, overlay } = this.machineList;
     const act = (id, icon, tip, action) => div().id(id).size(22).flex_none().flex().items_center().justify_center().rounded(5)
       .text_color(t.dim).cursor_pointer().tooltip(tip).hover((s) => s.bg(t.hover).text_color(t.foreground))
-      .on_click(() => { closeOverlay(overlay); action(); }).child(svg(`mods/workspace-chrome/${icon}.svg`).size(13));
+      .on_click(() => this.thenClose(overlay, action)).child(svg(`mods/workspace-chrome/${icon}.svg`).size(13));
     const row = (m) => {
       const id = m.name ?? "local", name = m.name ?? host ?? "This computer";
       return h_flex().id(`machine-${id}`).h(30).flex_none().pl(8).pr(4).gap(8).items_center().rounded(6)
