@@ -266,6 +266,10 @@ terminal, then run the script. `mother setup` does not run it.
 
 ## ttt
 
+### Settings
+
+[`home/dot_config/ttt/settings.json`](../home/dot_config/ttt/settings.json) is the whole file as ttt writes it: every option, in ttt's key order. ttt saves all of its settings, defaults included, whenever one is changed inside the app (Language Tools, the options menu, the settings view), so a shorter file would show as drift after the first in-app change. After changing a setting in ttt, run `chezmoi add ~/.config/ttt/settings.json`.
+
 ### Integrated terminal
 
 ttt has no setting that removes its integrated terminal. [`home/dot_config/ttt/keybindings.json`](../home/dot_config/ttt/keybindings.json) clears its shortcuts (toggle, fullscreen, new terminal tab) so it never opens by accident; an entry with an empty `key` unbinds a command. The bottom panel still carries a Terminal tab, and the terminal commands stay in the menus and command palette.
@@ -273,6 +277,8 @@ ttt has no setting that removes its integrated terminal. [`home/dot_config/ttt/k
 ### Light and dark theme
 
 ttt has no setting to follow the system appearance. `settings.json` selects the theme `system`, and the `system-theme` plugin in [`home/dot_config/ttt/plugins/system-theme/`](../home/dot_config/ttt/plugins/system-theme/) keeps `~/.config/ttt/themes/system.json` a copy of `system-light.json` or `system-dark.json`, checking the macOS appearance every few seconds and reloading settings when it changes. `system.json` is generated and not managed by chezmoi.
+
+The plugin reads the appearance of the Mac ttt runs on. ttt in a space on another machine takes that machine's light or dark mode, not that of the screen showing it.
 
 To use different themes, replace [`system-light.json` and `system-dark.json`](../home/dot_config/ttt/themes/) with any ttt theme file. They are ttt's Default Light and Default Dark.
 
