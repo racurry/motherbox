@@ -28,9 +28,10 @@ clod --project init isolate                    # Use the shared .claude/settings
 clod status                                    # One-line summary of this project's flags and connectors
 clod sync                                      # Refresh clod's connector list from `claude mcp list`
 clod prune                                     # Remove denials of connectors no longer on claude.ai
-clod plug                                      # Show which of clod's plugins are on in this project
-clod plug on pocock                            # Install and enable a plugin at local scope
+clod plug                                      # Show which of clod's plugins are on in this project, for Claude and Codex
+clod plug on pocock                            # Install a plugin and enable it for this project only, in both agents
 clod plug off pocock                           # Disable it again
+clod plug --codex on pocock                    # Limit a plug command to one agent with --claude or --codex
 clod plug marketplaces                         # Add any missing plugin marketplaces, user-wide
 claude-to-agents                               # Converge agent instruction files on one AGENTS.md
 filename_fixer downloads --dedot               # Normalize names and replace dots with spaces

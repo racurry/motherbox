@@ -8,7 +8,10 @@
 Flags and connector denials live in .claude/settings.local.json by default
 or .claude/settings.json with --project. Both paths are relative to the git
 root (or the current directory outside a repo). Changes are limited to the
-listed flags and connectors. Plugins use `claude plugin` at local scope.
+listed flags and connectors.
+
+Plugins are switched per project for Claude Code and Codex: Claude through
+`claude plugin` at local scope, Codex through .codex/config.toml.
 
 The claude.ai connector list is read from ~/.config/motherbox/clod/connectors.json,
 which `clod sync` writes from `claude mcp list`.
@@ -24,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import termios
+import tomllib
 import tty
 from pathlib import Path
 
@@ -71,17 +75,31 @@ NAME_WIDTH = 0
 PAGES: list[tuple] = []
 DENIED = "deniedMcpServers"
 
-# Plugins `clod plug` can switch, by short name, as plugin@marketplace.
+# Plugins `clod plug` can switch, by short name, as plugin@marketplace per agent.
+AGENTS = ("claude", "codex")
 PLUGINS = {
-    "pocock": "mattpocock-skills@claude-plugins-official",
-    "addy": "agent-skills@addy-agent-skills",
+    "pocock": {
+        "claude": "mattpocock-skills@claude-plugins-official",
+        "codex": "mattpocock-skills@mattpocock",
+    },
+    "addy": {
+        "claude": "agent-skills@addy-agent-skills",
+        "codex": "agent-skills@agent-skills",
+    },
 }
-# Marketplaces those plugins come from, as `claude plugin marketplace add` sources.
+# Marketplaces those plugins come from, as `<agent> plugin marketplace add` sources.
 MARKETPLACES = {
-    "claude-plugins-official": "anthropics/claude-plugins-official",
-    "addy-agent-skills": "addyosmani/agent-skills",
+    "claude": {
+        "claude-plugins-official": "anthropics/claude-plugins-official",
+        "addy-agent-skills": "addyosmani/agent-skills",
+    },
+    "codex": {
+        "mattpocock": "mattpocock/skills",
+        "agent-skills": "addyosmani/agent-skills",
+    },
 }
 ENABLED = "enabledPlugins"
+CODEX_USER = Path.home() / ".codex" / "config.toml"
 
 USAGE = "clod [--local | --project] [command]"
 HELP = f"""\
@@ -116,17 +134,22 @@ both:
   init isolate             opposite flags, every connector denied
   status                   one-line summary
 
-plugins (always local scope):
+plugins (always this project only, for Claude Code and Codex):
   plug                     print each plugin as on or off in this project
   plug on <name>           install and enable a plugin
   plug off <name>          disable it
   plug marketplaces        add any missing plugin marketplaces, user-wide
+  --claude, --codex        limit any of these to one agent
 
 flag names:
   {chr(10).join("  " + f for f in FLAGS).lstrip()}
 
 plugin names:
-  {chr(10).join(f"  {n:<8} {p}" for n, p in PLUGINS.items()).lstrip()}
+  {chr(10).join(f"  {n:<8} {a:<7} {p[a]}" for n, p in PLUGINS.items() for a in AGENTS).lstrip()}
+
+Claude plugins go in .claude/settings.local.json. Codex plugins go in
+.codex/config.toml, the one project file Codex reads, and only in projects
+Codex trusts. A plugin Codex has on user-wide shows as `on (user)`.
 
 Flags and connectors match on any unambiguous, case-insensitive fragment:
 `clod set workflows true`, `clod deny slack linear`. Flag values are literal,
@@ -177,13 +200,13 @@ def load(path: Path) -> dict:
     return data
 
 
-def save(path: Path, data: dict) -> None:
+def write_text(path: Path, text: str) -> None:
+    """Replace a file in one step, keeping its permissions."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".settings.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w") as handle:
-            json.dump(data, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
+            handle.write(text)
         if path.exists():
             os.chmod(tmp, path.stat().st_mode & 0o777)
         else:
@@ -192,6 +215,10 @@ def save(path: Path, data: dict) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+def save(path: Path, data: dict) -> None:
+    write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     if path.name == "settings.local.json":
         ignored = subprocess.run(
             ["git", "check-ignore", "-q", path.name],
@@ -481,64 +508,176 @@ def cmd_status(path: Path, local: bool) -> int:
     return 0
 
 
-def claude_plugin(root: Path, *args: str, capture: bool = False) -> subprocess.CompletedProcess:
+def agent_plugin(agent: str, root: Path, *args: str, capture: bool = False) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(
-            ["claude", "plugin", *args], cwd=root, capture_output=capture, text=True
+            [agent, "plugin", *args], cwd=root, capture_output=capture, text=True
         )
     except FileNotFoundError:
-        raise ClodError("claude is not on PATH")
+        raise ClodError(f"{agent} is not on PATH")
 
 
-def plugin_enabled(root: Path, plugin: str) -> bool:
+def claude_state(root: Path, plugin: str) -> str:
     data = load(root / ".claude" / "settings.local.json")
     enabled = data.get(ENABLED, {})
-    return isinstance(enabled, dict) and enabled.get(plugin) is True
+    return "on" if isinstance(enabled, dict) and enabled.get(plugin) is True else "off"
 
 
-def cmd_plug_list(root: Path) -> int:
-    width = max(len(name) for name in PLUGINS)
-    for name, plugin in PLUGINS.items():
-        state = "on" if plugin_enabled(root, plugin) else "off"
-        print(f"{name:<{width}}  {state:<3}  {plugin}")
-    return 0
-
-
-def cmd_plug(root: Path, name: str, on: bool) -> int:
-    if name not in PLUGINS:
-        raise ClodError(f"unknown plugin '{name}'; choose from: {', '.join(PLUGINS)}")
-    plugin = PLUGINS[name]
-    if plugin_enabled(root, plugin) == on:
-        print(f"{name} already {'on' if on else 'off'}")
-        return 0
+def claude_plug(root: Path, plugin: str, on: bool) -> None:
     if on:
         # Installing is a no-op when this project already has the plugin.
         steps = [("install", plugin, "--scope", "local"), ("enable", plugin, "--scope", "local")]
     else:
         steps = [("disable", plugin, "--scope", "local")]
     for step in steps:
-        if plugin_enabled(root, plugin) == on:
+        if (claude_state(root, plugin) == "on") == on:
             break
-        result = claude_plugin(root, *step)
-        if result.returncode != 0:
+        if agent_plugin("claude", root, *step).returncode != 0:
             hint = "; try `clod plug marketplaces`" if step[0] == "install" else ""
             raise ClodError(f"`claude plugin {' '.join(step)}` failed{hint}")
-    print(f"{name} {'on' if on else 'off'}; run /reload-plugins in open sessions")
+
+
+def load_toml(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        return tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as err:
+        raise ClodError(f"{path} is not valid TOML ({err}); nothing changed")
+
+
+def codex_enabled(path: Path, plugin: str) -> bool | None:
+    """A plugin's `enabled` value in one Codex config file, or None when the file doesn't say."""
+    entry = load_toml(path).get("plugins", {}).get(plugin, {})
+    value = entry.get("enabled") if isinstance(entry, dict) else None
+    return value if isinstance(value, bool) else None
+
+
+def codex_set_enabled(path: Path, plugin: str, on: bool) -> None:
+    """Write a plugin's `enabled` value into a Codex config file, leaving the rest as it is."""
+    header, setting = f'[plugins."{plugin}"]', f"enabled = {'true' if on else 'false'}"
+    lines = path.read_text().splitlines() if path.exists() else []
+    at = next((i for i, line in enumerate(lines) if line.strip() == header), None)
+    if at is None:
+        lines += ([""] if lines and lines[-1].strip() else []) + [header, setting]
+    else:
+        stop = next(
+            (i for i in range(at + 1, len(lines)) if lines[i].lstrip().startswith("[")),
+            len(lines),
+        )
+        found = [i for i in range(at + 1, stop) if re.match(r"\s*enabled\s*=", lines[i])]
+        if found:
+            lines[found[0]] = setting
+        else:
+            lines.insert(at + 1, setting)
+    text = "\n".join(lines) + "\n"
+    try:
+        written = tomllib.loads(text).get("plugins", {}).get(plugin, {}).get("enabled")
+    except (tomllib.TOMLDecodeError, AttributeError):
+        written = None
+    if written is not on:
+        raise ClodError(f"could not set {header} {setting} in {path}; nothing changed")
+    write_text(path, text)
+
+
+def codex_state(root: Path, plugin: str) -> str:
+    project = codex_enabled(root / ".codex" / "config.toml", plugin)
+    if project is not None:
+        return "on" if project else "off"
+    return "on (user)" if codex_enabled(CODEX_USER, plugin) else "off"
+
+
+def codex_installed(root: Path, plugin: str) -> bool:
+    marketplace = plugin.split("@")[1]
+    result = agent_plugin("codex", root, "list", "--marketplace", marketplace, "--json", capture=True)
+    try:
+        installed = json.loads(result.stdout)["installed"]
+        return any(p["pluginId"] == plugin and p["installed"] for p in installed)
+    except (json.JSONDecodeError, KeyError, TypeError):
+        raise ClodError("could not read `codex plugin list --json`")
+
+
+def codex_trusts(root: Path) -> bool:
+    """Whether Codex trusts this project, or the repo this worktree belongs to."""
+    roots = {str(root)}
+    common = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    if common.returncode == 0:
+        roots.add(str(Path(common.stdout.strip()).parent))
+    projects = load_toml(CODEX_USER).get("projects", {})
+    return any(projects.get(r, {}).get("trust_level") == "trusted" for r in roots)
+
+
+def codex_plug(root: Path, plugin: str, on: bool) -> None:
+    if on and not codex_installed(root, plugin):
+        if agent_plugin("codex", root, "add", plugin).returncode != 0:
+            raise ClodError(f"`codex plugin add {plugin}` failed; try `clod plug marketplaces`")
+        # Installing turns a plugin on user-wide. Keep it to the projects that ask.
+        codex_set_enabled(CODEX_USER, plugin, False)
+    path = root / ".codex" / "config.toml"
+    codex_set_enabled(path, plugin, on)
+    if not codex_trusts(root):
+        print(
+            f"clod: warning: codex does not trust this project, so it ignores {display_path(path)}",
+            file=sys.stderr,
+        )
+
+
+PLUG = {
+    "claude": (claude_state, claude_plug, "run /reload-plugins in open sessions"),
+    "codex": (codex_state, codex_plug, "start a new session to pick it up"),
+}
+
+
+def cmd_plug_list(root: Path, agents: list[str]) -> int:
+    width = max(len(name) for name in PLUGINS)
+    print(f"{'':<{width}}  " + "".join(f"{agent:<11}" for agent in agents).rstrip())
+    for name, plugins in PLUGINS.items():
+        states = [PLUG[agent][0](root, plugins[agent]) for agent in agents]
+        print(f"{name:<{width}}  " + "".join(f"{state:<11}" for state in states).rstrip())
     return 0
 
 
-def cmd_plug_marketplaces(root: Path) -> int:
-    result = claude_plugin(root, "marketplace", "list", "--json", capture=True)
+def cmd_plug(root: Path, name: str, on: bool, agents: list[str]) -> int:
+    if name not in PLUGINS:
+        raise ClodError(f"unknown plugin '{name}'; choose from: {', '.join(PLUGINS)}")
+    word = "on" if on else "off"
+    for agent in agents:
+        state, plug, reload = PLUG[agent]
+        plugin = PLUGINS[name][agent]
+        # A plugin Codex has on user-wide still needs this project's own entry.
+        if state(root, plugin) == word:
+            print(f"{agent}: {name} already {word}")
+            continue
+        plug(root, plugin, on)
+        print(f"{agent}: {name} {word}; {reload}")
+    return 0
+
+
+def marketplaces(agent: str, root: Path) -> set[str]:
+    result = agent_plugin(agent, root, "marketplace", "list", "--json", capture=True)
     try:
-        have = {entry["name"] for entry in json.loads(result.stdout)}
+        listed = json.loads(result.stdout)
+        if isinstance(listed, dict):
+            listed = listed["marketplaces"]
+        return {entry["name"] for entry in listed}
     except (json.JSONDecodeError, KeyError, TypeError):
-        raise ClodError("could not read `claude plugin marketplace list --json`")
+        raise ClodError(f"could not read `{agent} plugin marketplace list --json`")
+
+
+def cmd_plug_marketplaces(root: Path, agents: list[str]) -> int:
     failed = False
-    for name, source in MARKETPLACES.items():
-        if name in have:
-            print(f"{name} already added")
-        elif claude_plugin(root, "marketplace", "add", source).returncode != 0:
-            failed = True
+    for agent in agents:
+        have = marketplaces(agent, root)
+        for name, source in MARKETPLACES[agent].items():
+            if name in have:
+                print(f"{agent}: {name} already added")
+            elif agent_plugin(agent, root, "marketplace", "add", source).returncode != 0:
+                failed = True
     return 1 if failed else 0
 
 
@@ -931,6 +1070,8 @@ def build_parser() -> argparse.ArgumentParser:
     plug = command("plug")
     plug.add_argument("action", nargs="?", choices=["on", "off", "marketplaces"])
     plug.add_argument("name", nargs="?")
+    for agent in AGENTS:
+        plug.add_argument(f"--{agent}", action="store_true")
     command("sync")
     command("prune")
     command("help")
@@ -957,13 +1098,14 @@ def main() -> int:
         path = settings_path(local)
         if args.command == "plug":
             root = path.parent.parent
+            agents = [a for a in AGENTS if getattr(args, a)] or list(AGENTS)
             if args.action is None:
-                return cmd_plug_list(root)
+                return cmd_plug_list(root, agents)
             if args.action == "marketplaces":
-                return cmd_plug_marketplaces(root)
+                return cmd_plug_marketplaces(root, agents)
             if args.name is None:
                 raise ClodError(f"usage: clod plug {args.action} <{'|'.join(PLUGINS)}>")
-            return cmd_plug(root, args.name, args.action == "on")
+            return cmd_plug(root, args.name, args.action == "on", agents)
         if args.command == "list":
             return cmd_list(path, args.json)
         if args.command == "get":
