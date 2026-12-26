@@ -6,6 +6,10 @@
 
 `mother box` built for exactly one person, on current macOS, with current tool versions. All work should optimize for that expectation.  There are no multi-user options, no cross-platform branches, no OS version shims, no backwards compatibility, no review process. Changes are immediately applied across computers - there is never an older version to support.
 
+## Commits
+
+The standard is to commit straight to `main`.  We don't use pull requests or worktrees unless specifically instructed or work starts in one.
+
 ## Project Structure
 
 ```text
@@ -59,6 +63,12 @@ Before any herdr-app or `hc` work, read the source for the job. Don't work from 
 | Customize layouts, keys, settings or mods | `~/.config/herdr-app/AGENTS.md` |
 
 Make config changes in `home/dot_config/herdr-app/`, not in `~/.config/herdr-app/`. That folder holds the keys, settings, themes, the `ya-tabs` layout and the `ya-*` and `t3-inbox` mods. [`docs/herdr-app.md`](docs/herdr-app.md) covers how they work and how to change, check and apply them.
+
+## Sandbox
+
+This repo manages the Mac it runs on, so its normal work reaches outside the checkout: `chezmoi apply`, app config under `~/.config`, the sockets of running apps.
+
+- If the sandbox blocks a command that work needs, stop and tell the User what was blocked and which path or socket it needs. Fixing the sandbox becomes the task.
 
 ## Using worktrees
 
