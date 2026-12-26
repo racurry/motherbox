@@ -202,7 +202,7 @@ export default class YaStatus extends View {
     const needs = count("blocked"), working = count("working"), done = count("done");
     const stat = (n, label, color) => n > 0 ? [h_flex().gap(5).items_center().child(div().size(6).rounded(3).bg(color)).child(text(`${n} ${label}`, color === t.dim ? t.muted : color))] : [];
 
-    return h_flex().id("ya-status").size_full().items_center().bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
+    return h_flex().id("ya-status").size_full().items_center().border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
       .child(this.powerline(segments, t))
       .child(div().flex_1())
       .child(h_flex().gap(14).pr(14).items_center()

@@ -27,7 +27,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, setAgentOrder, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand } from "herdr";
+import { spaces, machines, panes, agents, setAgentOrder, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand, fonts } from "herdr";
 
 // Everything lives in one file on this computer: { v: 2, groups: [{ id, name,
 // folded, color, icon, path }], of: { spaceId: groupId }, order: [spaceId],
@@ -98,7 +98,7 @@ function telling(a) {
 // A space that isn't listed because its machine is away: its place is kept.
 const away = (id) => id.includes("/") && machines().find((m) => m.name === id.split("/")[0])?.layout !== "ready";
 
-// A space's look: `icon` (an emoji, a letter or two, or an image path) and
+// A space's look: `icon` (a Nerd Font glyph, an emoji, a letter or two, or an image path) and
 // `color` (#rrggbb or one of MARK's names), kept in this computer's file under
 // `icons`, keyed by the repo's name (else the space's name), for spaces on
 // every machine. An image path is absolute, from home ("~/"), or relative to
@@ -114,6 +114,17 @@ function imageAbs(icon) {
   return APP() + icon;
 }
 const looks = () => store().icons ?? {};
+// A Nerd Font glyph: one character from the private-use ranges those fonts fill.
+const GLYPH = /^[\ue000-\uf8ff\u{f0000}-\u{ffffd}]$/u;
+// The names the icon dialog shows and searches, beside this file: glyphs.txt
+// holds "name hex" lines, emoji.txt "emoji<tab>name and search words" lines.
+const NAMES = (file) => `cat "\${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/ya-spaces/${file}"`;
+// What each tab of the icon dialog offers before anything is typed.
+const GLYPH_PICKS = "md-folder md-folder_open md-code_braces md-console md-rocket_launch md-docker md-github md-git md-database md-server md-cloud md-web md-home md-book_open_variant md-bug md-wrench md-cog md-hammer_wrench md-puzzle md-package_variant md-flask md-test_tube md-robot md-brain md-lightbulb md-lightning_bolt md-fire md-star md-heart md-shield md-lock md-key md-language_python md-language_javascript md-language_typescript md-language_rust md-language_go md-react md-nodejs md-kubernetes md-apple md-linux md-raspberry_pi md-home_assistant md-google_chrome md-chart_bar md-calendar md-email md-chat md-newspaper md-notebook md-file_document md-pencil md-palette md-camera md-music md-movie md-gamepad_variant md-school md-briefcase md-account md-account_group md-cart md-cash md-earth md-map_marker md-airplane md-car md-coffee md-leaf".split(" ");
+const EMOJI_PICKS = ["🚀", "🌐", "📦", "📁", "🗂️", "📚", "📓", "📝", "🧾", "🧠", "💡", "🔥", "⭐", "❤️", "🎯", "🎨", "🎮", "🕹️", "🎵", "📷", "📈", "📅", "✉️", "💬", "🔒", "🔑", "🛡️", "🔧", "⚙️", "🛠️", "🧰", "🧪", "🔬", "🧩", "🤖", "👾", "🐛", "🐳", "🐍", "🦀", "🐙", "🐧", "🍎", "💻", "🖥️", "📱", "📡", "☁️", "⚡", "🌙", "☀️", "❄️", "🌱", "🌲", "🎄", "🏠", "🏢", "🏥", "🛒", "💰", "🎓", "👤", "👥", "🍕", "☕", "🏋️", "✈️", "🚗", "🗺️", "🧭"];
+// The installed Nerd Font that draws them; its Mono cut squeezes glyphs into one cell.
+let nerdFont = "";
+const nerd = () => (nerdFont ||= fonts().find((f) => /Nerd Font/.test(f) && !/Mono|Propo/.test(f)) ?? fonts().find((f) => /Nerd Font/.test(f)) ?? "");
 // Herdr draws images from its own home only: anything else is copied in first.
 const CACHE = "mods/ya-spaces/.icons";
 const cached = (abs) => `${CACHE}/${abs.replace(/[^A-Za-z0-9._-]/g, "_")}`;
@@ -253,10 +264,38 @@ export default class Spaces extends View {
     if (iconEdit) {
       this.iconEdit = { name: iconEdit, group, overlay };
       const was = group ? groups().find((x) => x.id === iconEdit)?.icon : looks()[iconEdit]?.icon;
-      this.icon = InputState.new({ value: was ?? "", placeholder: "e.g. 🚀, SO, icons/python.svg" });
+      // The dialog's tabs: a Nerd Font glyph, an emoji, or letters or an image.
+      this.iconTab = !was || GLYPH.test(was) ? "icon" : /[^\x00-\x7f]/.test(was) ? "emoji" : "custom";
+      this.icon = InputState.new({ value: this.iconTab === "custom" ? was : "", placeholder: "e.g. SO, icons/python.svg" });
       this.icon.on("submit", () => this.iconSave?.());
-      this.icon.focus();
-      cx.timer.after(300, () => this.icon.focus());
+      this.found = { icon: [], emoji: [] };
+      this.foundAt = 0;
+      this.search = {
+        icon: InputState.new({ value: "", placeholder: "Search icons: rocket, docker, folder…" }),
+        emoji: InputState.new({ value: "", placeholder: "Search emoji, or type one" }),
+      };
+      for (const tab of ["icon", "emoji"]) {
+        this.search[tab].on("change", (_e, cx) => { this.foundAt = 0; cx.notify(); });
+        this.search[tab].on("submit", () => {
+          const hit = this.foundRows(tab)[this.foundAt], typed = this.search[tab].value().trim();
+          if (hit) this.iconPick?.(hit.char);
+          else if (tab === "emoji" && /[^\x00-\x7f]/.test(typed)) this.iconPick?.(typed);
+        });
+      }
+      this.iconFocus();
+      cx.timer.after(300, () => this.iconFocus());
+      cx.spawn(async (cx) => {
+        const lines = async (file) => (await exec("sh", ["-c", NAMES(file)])).stdout.split("\n").filter(Boolean);
+        this.found.icon = (await lines("glyphs.txt")).map((line) => {
+          const [name, code] = line.split(" ");
+          return { name, char: String.fromCodePoint(parseInt(code, 16)), words: name.split(/[-_]/) };
+        });
+        this.found.emoji = (await lines("emoji.txt")).map((line) => {
+          const [char, name] = line.split("\t");
+          return { name, char, words: name.split(" ") };
+        });
+        cx.notify();
+      });
       return;
     }
     if (edit) {
@@ -581,17 +620,19 @@ export default class Spaces extends View {
 
   avatar(w, g, t) {
     const { icon, color } = this.look(w, g);
-    const c = color ?? (shared("space.colors") ?? {})[w.id] ?? "ansi6";
+    const c = color ?? t.solid;
     return this.mark(icon, color, c, ([...w.name][0]?.toUpperCase() ?? "?"), t);
   }
 
-  // An 18px tile: an image, an emoji, or one or two letters on `fill`. With no
-  // icon, `fallback` (letters, or an element) goes on it.
+  // An 18px tile: an image, an emoji, or one or two letters on `fill`; or a Nerd
+  // Font glyph in the chosen color, else the muted text color. With no icon,
+  // `fallback` (letters, or an element) goes on it.
   mark(icon, color, fill, fallback, t) {
     const bg = fill.startsWith("#") ? fill : (t[fill] ?? t.ansi6);
     const tile = h_flex().size(18).flex_none().rounded(5).items_center().justify_center();
     const pic = icon && IMAGE.test(icon) ? this.picture(imageAbs(icon)) : null;
     if (pic) return color ? tile.bg(bg).child(pic.size(13)) : tile.child(pic.size(18).rounded(5));
+    if (icon && GLYPH.test(icon)) return tile.when(Boolean(nerd()), (el) => el.font_family(nerd())).text_size(15).text_color(color ? bg : t.muted).child(icon);
     if (icon && /[^\x00-\x7f]/.test(icon)) return tile.when(Boolean(color), (el) => el.bg(bg)).text_size(color ? 11.5 : 15).child(icon);
     if (!icon && typeof fallback !== "string") return tile.bg(bg).child(fallback);
     const text = icon ? icon.slice(0, 2) : fallback;
@@ -660,7 +701,7 @@ export default class Spaces extends View {
     const heading = (text) => div().px(8).pt(4).pb(2).text_size(11).text_color(t.dim).child(text);
     return v_flex().id("space-menu").w_full().p(5).gap(0).bg(t.popover).text_color(t.foreground).text_size(12.8)
       .child(h_flex().px(6).pt(6).pb(6).gap(5).items_center().children([null, ...MARK].map(swatch)))
-      .child(item("look-icon", cfg.icon ? `Icon: ${cfg.icon}` : "Set icon…", "square-pen", () => openOverlay({ mod: "ya-spaces", kind: "dialog", width: 420, props: { iconEdit: name } })))
+      .child(item("look-icon", !cfg.icon ? "Set icon…" : GLYPH.test(cfg.icon) ? "Change icon…" : `Icon: ${cfg.icon}`, "square-pen", () => openOverlay({ mod: "ya-spaces", kind: "dialog", width: 420, props: { iconEdit: name } })))
       .when(!nested, (el) => el
         .child(rule())
         .child(heading("Group"))
@@ -674,6 +715,33 @@ export default class Spaces extends View {
       .when(checkout === "linked", (el) => el.child(item("space-wt-rm", "Remove worktree", "git-branch", () => worktreeDialog("remove"))))
       .child(rule())
       .child(item("space-close", "Close", "x", () => run("space.close", { id })));
+  }
+
+  iconFocus() {
+    (this.iconTab === "custom" ? this.icon : this.search[this.iconTab]).focus();
+  }
+
+  // What a tab of the icon dialog offers: its starter picks, or once something
+  // is typed, what holds every typed word, best first: whole words, then word
+  // starts, then anywhere in the name; shorter names first.
+  foundRows(tab) {
+    const all = this.found[tab];
+    const q = this.search[tab].value().trim().toLowerCase().split(/[\s_-]+/).filter(Boolean);
+    if (!q.length) {
+      const by = new Map(all.map((x) => [tab === "icon" ? x.name : x.char, x]));
+      return (tab === "icon" ? GLYPH_PICKS : EMOJI_PICKS).map((k) => by.get(k)).filter(Boolean);
+    }
+    const hits = [];
+    for (const x of all) {
+      let score = 0;
+      for (const w of q) {
+        const s = x.words.includes(w) ? 3 : x.words.some((y) => y.startsWith(w)) ? 2 : x.name.includes(w) ? 1 : 0;
+        if (!s) { score = 0; break; }
+        score += s;
+      }
+      if (score) hits.push({ x, s: score * 100 - x.name.length });
+    }
+    return hits.sort((a, b) => b.s - a.s).slice(0, 120).map((h) => h.x);
   }
 
   // The icon dialog, for a space's look (by name) or a group (by id).
@@ -690,19 +758,49 @@ export default class Spaces extends View {
       .border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised).text_color(primary ? t.solid_foreground : t.foreground)
       .text_size(12.5).font_medium().cursor_pointer().hover((s) => s.opacity(0.88)).on_click(action).child(label);
     this.iconSave = save;
+    this.iconPick = set;
+    const tab = this.iconTab, custom = tab === "custom";
+    const tabButton = (id, label) => h_flex().id(`icon-tab-${id}`).h(28).px(12).flex_none().items_center().rounded(7).cursor_pointer()
+      .text_size(12.5).font_medium().bg(tab === id ? t.selected : t.popover).text_color(tab === id ? t.foreground : t.muted)
+      .hover((s) => s.text_color(t.foreground))
+      .on_click((_e, cx) => { this.iconTab = id; this.foundAt = 0; this.iconFocus(); cx.notify(); })
+      .child(label);
+    // The picks, ten to a row; ↑/↓ move by a row, Enter or a click picks.
+    const PER = 10, found = custom ? [] : this.foundRows(tab);
+    this.foundAt = Math.max(0, Math.min(this.foundAt, found.length - 1));
+    const cell = (x, i) => h_flex().id(`icon-pick-${x.name}`).size(34).flex_none().items_center().justify_center().rounded(6).cursor_pointer()
+      .when(tab === "icon" && Boolean(nerd()), (el) => el.font_family(nerd())).text_size(18)
+      .when(i === this.foundAt, (el) => el.bg(t.selected))
+      .on_hover((over, cx) => { if (over && this.foundAt !== i) { this.foundAt = i; cx.notify(); } })
+      .on_click(() => set(x.char)).child(x.char);
     return v_flex().id("icon-edit").w_full().p(20).gap(14).bg(t.popover).text_color(t.foreground)
-      .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(overlay); cx.stop_propagation(); } })
-      .child(div().text_size(15).font_semibold().child(`Icon for ${title}`))
-      .child(div().h(34).px(10).flex().items_center().rounded(8).border_1().border_color(t.input).bg(t.background)
-        .child(Input.new(this.icon).w_full().text_size(13).text_color(t.foreground)))
-      .child(div().text_size(11.5).text_color(t.dim).child(group
-        ? "An emoji, one or two letters, or an image path (icons/python.svg, ~/logo.png)."
-        : `An emoji, one or two letters, or an image path (icons/python.svg, ~/logo.png). Every space in ${name} uses it.`))
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") closeOverlay(overlay);
+        else if (e.key === "down" && found.length) this.foundAt = Math.min(this.foundAt + PER, found.length - 1);
+        else if (e.key === "up" && found.length) this.foundAt = Math.max(this.foundAt - PER, 0);
+        else return;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(v_flex().gap(3)
+        .child(div().text_size(15).font_semibold().child(`Icon for ${title}`))
+        .when(!group, (el) => el.child(div().text_size(11.5).text_color(t.dim).child(`Every space in ${name} uses it.`))))
+      .child(h_flex().gap(4).child(tabButton("icon", "Icon")).child(tabButton("emoji", "Emoji")).child(tabButton("custom", "Custom")))
+      .when(custom, (el) => el
+        .child(div().h(34).px(10).flex().items_center().rounded(8).border_1().border_color(t.input).bg(t.background)
+          .child(Input.new(this.icon).w_full().text_size(13).text_color(t.foreground)))
+        .child(div().text_size(11.5).text_color(t.dim).child("One or two letters, or an image path (icons/python.svg, ~/logo.png).")))
+      .when(!custom, (el) => el
+        .child(h_flex().h(34).px(10).gap(6).items_center().rounded(8).border_1().border_color(t.input).bg(t.background)
+          .child(svg("mods/workspace-chrome/search.svg").size(14).flex_none().text_color(t.dim))
+          .child(Input.new(this.search[tab]).flex_1().text_size(13).text_color(t.foreground)))
+        .child(h_flex().id(`icon-picks-${tab}`).h(262).flex_wrap().content_start().gap(4).overflow_y_scrollbar().children(found.map(cell)))
+        .child(div().h(16).text_size(11.5).text_color(t.dim).child(found[this.foundAt]?.name ?? (this.search[tab].value().trim() ? (tab === "emoji" ? "No emoji by that name. Press Enter to use what you typed." : "No matching icons.") : ""))))
       .child(h_flex().pt(4).gap(8).justify_end()
         .child(button("icon-clear", "Clear", false, () => set(null)))
         .child(div().flex_1())
         .child(button("icon-cancel", "Cancel", false, () => closeOverlay(overlay)))
-        .child(button("icon-save", "Save", true, save)));
+        .when(custom, (el) => el.child(button("icon-save", "Save", true, save))));
   }
 
   // ---- groups ----
@@ -981,7 +1079,7 @@ export default class Spaces extends View {
       .on_click(() => { if (!solo) this.toggleFolder(f.id); })
       .on_mouse_down("right", () => openOverlay({ mod: "ya-spaces", kind: "popup", width: 210, height: 200, props: { folderMenu: f.id } }));
     // Built like a space's avatar: a filled 18px tile in the group's color, its mark in white.
-    const tile = this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.dim, svg("mods/workspace-chrome/layers.svg").size(12).text_color(ink(t[f.color] ?? f.color ?? t.dim, t)), t);
+    const tile = this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.solid, svg("mods/workspace-chrome/layers.svg").size(12).text_color(ink(t[f.color] ?? f.color ?? t.solid, t)), t);
     if (collapsed) return head.justify_center().child(tile);
     return head
       .child(tile)
@@ -1000,7 +1098,7 @@ export default class Spaces extends View {
 
   // A group's 18px tile, as its head draws it.
   groupTile(f, t) {
-    return this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.dim, svg("mods/workspace-chrome/layers.svg").size(12).text_color(ink(t[f.color] ?? f.color ?? t.dim, t)), t);
+    return this.mark(f.icon ?? null, f.color ?? null, f.color ?? t.solid, svg("mods/workspace-chrome/layers.svg").size(12).text_color(ink(t[f.color] ?? f.color ?? t.solid, t)), t);
   }
 
   // A carousel's header: the search field, then the group filter (showing the
