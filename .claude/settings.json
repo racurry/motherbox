@@ -1,27 +1,7 @@
 {
   "disableClaudeAiConnectors": false,
   "deniedMcpServers": [
-    {
-      "serverName": "claude.ai Clay"
-    },
-    {
-      "serverName": "claude.ai Cloudflare Developer Platform"
-    },
-    {
-      "serverName": "claude.ai Excalidraw"
-    },
-    {
-      "serverName": "claude.ai Gmail Extras"
-    },
-    {
-      "serverName": "claude.ai Godspeed"
-    },
-    {
-      "serverName": "claude.ai Obsidian Memex"
-    },
-    {
-      "serverName": "claude.ai TickTick"
-    }
+
   ],
   "disableBundledSkills": false,
   "disableWorkflows": false,
