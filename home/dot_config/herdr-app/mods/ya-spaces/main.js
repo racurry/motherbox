@@ -2,8 +2,9 @@
 // list. A space on another machine says which; a worktree goes under its
 // checkout, and the same repo on another machine under this computer's. After
 // a space's name, only what's unusual: branch, ahead/behind. Agent state lives
-// in the agents list, not here. Click to switch, right-click for its menu, drag
-// to reorder. The header's monitor opens the machines: each one's + opens a
+// in the agents list, not here, unless props say `{ agents: true }`: then each
+// space's agents are listed under it, and a click on one goes to it. Click a
+// space to switch, right-click for its menu, drag to reorder. The header's monitor opens the machines: each one's + opens a
 // space there, its gear Herdr's machine settings, and the last row adds one.
 //
 // Groups (forked from herdr-space-folders, itself Herdr's spaces mod): spaces
@@ -26,7 +27,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand } from "herdr";
+import { spaces, machines, panes, agents, setAgentOrder, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand } from "herdr";
 
 // Everything lives in one file on this computer: { v: 2, groups: [{ id, name,
 // folded, color, icon, path }], of: { spaceId: groupId }, order: [spaceId],
@@ -65,12 +66,34 @@ function fuzzy(text, q) {
   return i === q.length ? score : 0;
 }
 const typed = (input) => input.value().trim().toLowerCase().replace(/\s+/g, "");
-// Shows the sidebar tab the spaces list is on.
-function reveal(node = layout()) {
+// The layout's copies of this list, in order: whether each lists agents, and
+// whether it is the child its stack shows.
+function copies(node = layout(), on = true, out = []) {
   for (const c of node?.children ?? []) {
-    if (node.type === "stack" && c.content?.mod === "ya-spaces") run("layout.select", { stack: node.id, child: c.id });
-    else reveal(c);
+    const here = on && (node.type !== "stack" || (node.active ?? node.children[0]?.id) === c.id);
+    if (c.content?.mod === "ya-spaces") out.push({ agents: Boolean(c.content.props?.agents), on: here, stack: node.type === "stack" ? node.id : null, id: c.id });
+    else copies(c, here, out);
   }
+  return out;
+}
+// Every copy stays alive behind its stack, and each would run a key's command
+// and do the list's upkeep. One does: the copy on screen, else the first.
+function onDuty(withAgents) {
+  const all = copies(), me = all.find((c) => c.agents === withAgents);
+  if (!me || me.on) return true;
+  return !all.some((c) => c.on) && all[0] === me;
+}
+// Shows a sidebar tab with the spaces list on it, unless one already shows.
+function reveal() {
+  const all = copies(), c = all.find((x) => x.stack);
+  if (c && !all.some((x) => x.on)) run("layout.select", { stack: c.stack, child: c.id });
+}
+// An agent's title when it says something of its own: not its program, a path,
+// a user@host, its address or its space.
+function telling(a) {
+  const s = (a.title ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  const dull = !s || s === a.program?.name || s.toLowerCase() === a.program?.key || /^[~/]/.test(s) || s.includes("@") || s === a.address || s === a.space_name;
+  return dull ? null : s;
 }
 // A space that isn't listed because its machine is away: its place is kept.
 const away = (id) => id.includes("/") && machines().find((m) => m.name === id.split("/")[0])?.layout !== "ready";
@@ -220,8 +243,9 @@ const lastPart = (p) => {
 export default class Spaces extends View {
   init(_props, cx) {
     // As an overlay of the sidebar: a folder's menu, or the dialog editing one.
-    const { folderMenu, machineMenu, machineList, edit, spaceMenu, iconEdit, group = false, look, repo, checkout, folder, primary, nested = false, on = [], fresh = false, overlay, carousel = false } = props() ?? {};
+    const { folderMenu, machineMenu, machineList, edit, spaceMenu, iconEdit, group = false, look, repo, checkout, folder, primary, nested = false, on = [], fresh = false, overlay, carousel = false, agents: withAgents = false } = props() ?? {};
     this.carousel = Boolean(carousel);
+    this.withAgents = Boolean(withAgents);
     if (folderMenu) { this.folderMenu = { id: folderMenu, overlay }; return; }
     if (machineMenu) { this.machineMenu = { id: machineMenu, on, overlay }; return; }
     if (machineList) { this.machineList = { ...machineList, overlay }; return; }
@@ -387,6 +411,17 @@ export default class Spaces extends View {
     const now = Date.now();
     const sp = spaces();
     const todo = shared("ya-spaces.do");
+    if (!onDuty(this.withAgents)) {
+      // What happened meanwhile is the other copy's: nothing here is new when this one is back.
+      this.did = todo?.at ?? this.did;
+      for (const s of sp) this.known.add(s.id);
+      this.front = null;
+      this.order = null;
+      this.rested = true;
+      return;
+    }
+    // Back on duty: every place's git is looked at again.
+    if (this.rested) { this.rested = false; this.checked = {}; }
     if (todo?.at > this.did) { this.did = todo.at; this.command(todo.c); cx.notify(); }
     if (this.focusUntil) { this.find.focus(); if (now > this.focusUntil) this.focusUntil = 0; }
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
@@ -852,6 +887,8 @@ export default class Spaces extends View {
   // in this order, folded away or not, for the keys that step through the list.
   listing(t, collapsed, seen = []) {
     const tops = this.tree();
+    this.crew = this.withAgents && !collapsed ? this.crewOf() : null;
+    this.listed = [];
     const all = [
       ...groups().map((f, n) => ({ f, n, rows: tops.filter((r) => groupOf(r.w.id) === f.id) })),
       { f: null, rows: tops.filter((r) => !groupOf(r.w.id)) },
@@ -875,7 +912,7 @@ export default class Spaces extends View {
     const sections = page ? all.filter((s) => s.f?.id === page).map((s) => ({ ...s, f: { ...s.f, folded: false }, solo: true })) : all;
     const draw = (r, f) => [r, ...r.kids].flatMap((x) => {
       seen.push({ id: x.w.id, shown: !f?.folded, folder: f?.id ?? null });
-      return f?.folded ? [] : [collapsed ? this.compact(x, t) : this.row(x, f, t)];
+      return f?.folded ? [] : collapsed ? [this.compact(x, t)] : [this.row(x, f, t), ...this.agentRows(x, f, t)];
     });
     return sections.flatMap(({ f, n, rows, solo }) => [
       // The rail's own header already shows the one group.
@@ -897,9 +934,9 @@ export default class Spaces extends View {
     this.found = hits.map((h) => h.id);
     this.findAt = Math.max(0, Math.min(this.findAt, hits.length - 1));
     if (!hits.length) return [note("spaces-none", "No matching spaces")];
-    return hits.flatMap((h) => [h.r, ...h.r.kids].map((x) => {
+    return hits.flatMap((h) => [h.r, ...h.r.kids].flatMap((x) => {
       seen.push({ id: x.w.id, shown: true, folder: groupOf(h.r.w.id) });
-      return this.row(x, null, t, x.w.id === this.found[this.findAt]);
+      return [this.row(x, null, t, x.w.id === this.found[this.findAt]), ...this.agentRows(x, null, t)];
     }));
   }
 
@@ -1251,6 +1288,43 @@ export default class Spaces extends View {
       );
   }
 
+  // Each space's agents, in Herdr's order, with what to call each: its pane's
+  // name, its tab's when it has the tab to itself, a telling title, the program.
+  crewOf() {
+    const all = agents(), alone = {}, out = new Map();
+    const tabName = new Map(spaces().flatMap((s) => (s.tabs ?? []).map((c) => [c.id, c.named ? c.name : null])));
+    for (const a of all) alone[a.tab] = (alone[a.tab] ?? 0) + 1;
+    for (const a of all) {
+      const tab = tabName.get(a.tab);
+      const label = a.pane_name || (alone[a.tab] < 2 && tab) || telling(a) || tab || a.program?.name || a.address;
+      if (!out.has(a.space)) out.set(a.space, []);
+      out.get(a.space).push({ ...a, label });
+    }
+    return out;
+  }
+
+  // The agents under a space's row.
+  agentRows(x, f, t) {
+    return (this.crew?.get(x.w.id) ?? []).map((a) => this.agentRow(a, Boolean(x.parent), f, t));
+  }
+
+  // An agent: its status, its program, what it's on. A click goes to it.
+  agentRow(a, nested, f, t) {
+    this.listed.push(a.address);
+    const st = a.status, p = a.program;
+    const mark = st === "working"
+      ? svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.working).spin(900)
+      : div().w(11).flex_none().flex().justify_center().text_color(st === "idle" ? t.dim : tone(t, st)).child(glyph(st));
+    const icon = !p?.icon ? null : p.tint ? svg(p.icon).size(13).flex_none().text_color(t.muted) : image(p.icon).w(13).h(13).flex_none();
+    return h_flex().id(`agent-${a.address}`).h(26).flex_none().pl(indent(f) + (nested ? 44 : 27)).pr(8).gap(7).items_center().rounded(8).cursor_pointer()
+      .text_size(12.5).text_color(a.focused ? t.foreground : t.muted)
+      .hover((s) => s.bg(t.hover).text_color(t.foreground))
+      .on_click(() => run("pane.focus", { pane: a.pane }))
+      .child(mark)
+      .when(Boolean(icon), (el) => el.child(icon))
+      .child(div().flex_1().min_w(0).truncate().child(a.label));
+  }
+
   compact({ w, parent }, t) {
     return h_flex()
       .id(`space-${w.id}`)
@@ -1299,6 +1373,9 @@ export default class Spaces extends View {
       .hover(s => s.bg(t.hover).text_color(t.foreground)).on_click(action).child(svg(`mods/workspace-chrome/${icon}.svg`).size(14));
     const seen = [], rows = this.listing(t, collapsed, seen);
     this.seen = seen;
+    // The agent keys step through the agents as listed here, while this is the list on screen.
+    const order = this.listed.join(" ");
+    if (order && order !== this.order && copies().some((c) => c.agents && c.on)) { this.order = order; setAgentOrder(this.listed); }
     const page = this.carousel ? groups().find((g) => g.id === pageId()) ?? null : null;
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       .when(this.carousel, el => el.child(this.filterHead(page, t, collapsed, button)))

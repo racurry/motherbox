@@ -69,18 +69,28 @@ How it works:
 - `probe/` is a mod the lab adds to its copy of the layout, in a one-pixel block. It sends the page the colors Herdr is showing, the themes it knows and the installed fonts.
 - The lab's mods are the installed ones with this checkout's `mods/` copied over them, so a mod change shows in the lab before it's applied.
 - The motherbox mods draw only theme colors. The status bar's segments and the space and group avatars take the 16 terminal colors, so restyle them in the Terminal section.
-- A mod paints its own background, so a block's background shows only where no mod covers it: behind the panes (`work-body`) and around them, not under the sidebar's mods. Restyle those through the Panels colors.
+- A mod paints its own background, so a block's background shows only where no mod covers it: behind the panes (`sheet` and `main`) and around them (the root), not under the sidebar's mods. Restyle those through the Panels colors.
 
 ## The `ya-tabs` layout
 
-The sidebar is tabbed: a `stack` holding `ya-spaces` as a carousel and `t3-inbox`, under a block showing `ya-sidebar`. `ya-sidebar` draws one tab per stack child, named in its props. While any agent is blocked it also shows a "needs you" pill, which switches to the agents tab and focuses the most recently blocked agent.
+The work area is Herdr's own: the `sheet-tabs` tab bar, whose active tab joins the rounded `sheet` holding the panes, `sheet-pane` pane headers, and the Files and Changes panel. `sheet-tabs` finds the `sidebar`, `sheet-left-margin`, `panel` and `panel-body` nodes by id, so those ids stay. `ya-status` sits under the sheet.
+
+The sidebar is tabbed: a `stack` under a block showing `ya-sidebar`, which draws one tab per stack child, named in its props.
+
+| Tab | Shows |
+|---|---|
+| Spaces | `ya-spaces` as a carousel |
+| Agents | `t3-inbox` |
+| Both | `ya-spaces` as a carousel with each space's agents under it |
+
+ While any agent is blocked `ya-sidebar` also shows a "needs you" pill, which switches to the agents tab and focuses the most recently blocked agent.
 
 | Key | Does |
 |---|---|
 | `cmd-alt-1` | Switch to Herdr's `main` layout |
 | `cmd-alt-2` | Switch to `ya-tabs` |
 | `cmd-shift-l` | Cycle through the layouts |
-| `cmd-shift-b` | Switch between the spaces and agents tabs |
+| `cmd-shift-b` | Show the sidebar's next tab |
 | `cmd-g` | Go to a group: type to narrow the groups, Enter to show one |
 | `cmd-shift-g` | Show all groups |
 | `cmd-ctrl-]`, `cmd-ctrl-[` | Next and previous stop of the group filter |
@@ -94,13 +104,13 @@ Bind these in `keys.json`. The palette (`cmd-k`) lists them under "Sidebar", fro
 | Command | Does |
 |---|---|
 | `ya-sidebar.swap` | Show the sidebar's next tab |
-| `ya-sidebar.find` | Show the spaces tab and put the cursor in its search field |
-| `ya-sidebar.group-next`, `ya-sidebar.group-prev` | Show the spaces tab and move the group filter one stop: all groups, then each group |
-| `ya-sidebar.group-all` | Show the spaces tab with all groups |
-| `ya-sidebar.group-1` to `ya-sidebar.group-9` | Show the spaces tab with only that group, counted from the first |
+| `ya-sidebar.find` | Show a spaces list and put the cursor in its search field |
+| `ya-sidebar.group-next`, `ya-sidebar.group-prev` | Show a spaces list and move the group filter one stop: all groups, then each group |
+| `ya-sidebar.group-all` | Show a spaces list with all groups |
+| `ya-sidebar.group-1` to `ya-sidebar.group-9` | Show a spaces list with only that group, counted from the first |
 | `mod.open:ya-spaces` | Open the group filter in the middle of the window |
 
-A key reaches a mod only while it is on screen, and `ya-spaces` is off screen while the agents tab shows. `ya-sidebar` is always on screen, so it takes the command, shows the spaces tab, and passes the command to `ya-spaces` through the shared value `ya-spaces.do`. Add a sidebar command that `ya-spaces` should handle by adding it to `command()` in `ya-spaces/main.js`. `ya-sidebar` passes on any name it doesn't know.
+A key reaches a mod only while it is on screen, and `ya-spaces` is off screen while the agents tab shows. `ya-sidebar` is always on screen, so it takes the command and passes it to `ya-spaces` through the shared value `ya-spaces.do`. A command for a spaces list stays on the Spaces or Both tab when one of them shows, and shows the Spaces tab otherwise. Add a sidebar command that `ya-spaces` should handle by adding it to `command()` in `ya-spaces/main.js`. `ya-sidebar` passes on any name it doesn't know.
 
 The palette can't list one entry per group: `mod.json` is a fixed file and a mod command takes no arguments. "Go to group…" opens the group filter instead.
 
@@ -136,6 +146,10 @@ The sidebar runs Worktrunk in a terminal tab so it can show approval prompts and
 
 **Icons and colors.** Right-click a space and pick a color or **Set icon…**. The six colors offered are the theme's terminal colors (red, green, yellow, blue, magenta, cyan), so they change with the theme; a `#rrggbb` color in `ya-spaces.json` stays as written. Letters on a colored tile are drawn in the theme's text or background color, whichever reads better on it. An icon can be an emoji, one or two letters, or an image path. Every space in the same repo, worktrees included, shares the look, on any machine. A chosen color also shows in the tabs and agents list.
 
+**Agents.** With props `{"agents": true}`, as on the Both tab of `ya-tabs`, each space's agents are listed under it: status, program and name. An agent is called by its pane's name, else its tab's name when it has the tab to itself, else its terminal title, else its program. Click one to go to it. While this list is on screen, `agent.next` and `agent.prev` follow its order.
+
+**Two copies in one layout.** Every copy of the mod in a layout stays running behind its tab. Only one runs key commands and does the list's upkeep (placing new spaces, git checks): the copy on screen, else the first in the layout.
+
 **State.** Everything is saved in one file on each computer, `~/.config/herdr-app/ya-spaces.json`. It holds space ids, so it stays out of chezmoi.
 
 - `groups`: the groups, in order
@@ -150,7 +164,7 @@ The sidebar runs Worktrunk in a terminal tab so it can show approval prompts and
 |---|---|
 | `ya-spaces.next`, `ya-spaces.prev` | Step through the list as it's drawn |
 | `ya-spaces.menu` | Open the shown space's menu |
-| `ya-spaces.group-next`, `ya-spaces.group-prev`, `ya-spaces.group-all`, `ya-spaces.group-1` to `ya-spaces.group-9`, `ya-spaces.find` | The same as the `ya-sidebar` commands of those names, but only while the spaces tab shows |
+| `ya-spaces.group-next`, `ya-spaces.group-prev`, `ya-spaces.group-all`, `ya-spaces.group-1` to `ya-spaces.group-9`, `ya-spaces.find` | The same as the `ya-sidebar` commands of those names, but only while a spaces list shows |
 
 The mod's overlays (group filter, group menu, machine menu, machines popup, group dialog, space menu, icon dialog) are modes of the same mod, picked by `props()`. Opened with no mode, as `mod.open` does, it is the group filter.
 

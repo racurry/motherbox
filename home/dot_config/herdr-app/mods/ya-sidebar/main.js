@@ -6,14 +6,16 @@
 //
 // Commands, for keys.json and the palette (mod.json): "ya-sidebar.swap" shows
 // the next tab. Any other ("ya-sidebar.find", ".group-next", ".group-prev",
-// ".group-all", ".group-1" to ".group-9") shows the spaces tab and passes the
-// command on to ya-spaces there, which a key can't reach while its tab is hidden.
+// ".group-all", ".group-1" to ".group-9") shows the spaces tab, unless a tab
+// with ya-spaces on it already shows, and passes the command on to ya-spaces
+// there, which a key can't reach while its tab is hidden.
 
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, layout, props, run, theme, nextCommand, setShared } from "herdr";
 
-const COMPACT_BELOW = 190;
+// The pill is a count alone in a sidebar narrower than this with two tabs; each tab more needs this much more.
+const COMPACT_BELOW = 190, TAB_WIDTH = 55;
 
 function find(node, id) {
   if (!node || typeof node !== "object") return null;
@@ -48,7 +50,8 @@ export default class Sidebar extends View {
       if (tabs.length) run("layout.select", { stack, child: tabs[(at + 1) % tabs.length].id });
       return;
     }
-    run("layout.select", { stack, child: spacesTab });
+    const node = find(layout(), stack), shown = node?.children?.find((x) => x.id === (node.active ?? node.children[0]?.id));
+    if (shown?.content?.mod !== "ya-spaces") run("layout.select", { stack, child: spacesTab });
     setShared("ya-spaces.do", { c, at: Date.now() });
   }
 
@@ -60,7 +63,7 @@ export default class Sidebar extends View {
     const all = agents();
     const blocked = waiting(all);
     const done = all.filter((a) => a.status === "done").length;
-    const compact = this.width !== null && this.width < COMPACT_BELOW;
+    const compact = this.width !== null && this.width < COMPACT_BELOW + TAB_WIDTH * Math.max(0, tabs.length - 2);
 
     const tab = (c) => {
       const on = c.id === active;
