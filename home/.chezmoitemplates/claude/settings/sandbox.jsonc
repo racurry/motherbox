@@ -17,7 +17,8 @@
         // pnpm store, cache and state; XDG dirs are set, so pnpm uses these.
         "~/.local/share/pnpm",
         "~/.cache/pnpm",
-        "~/.local/state/pnpm"
+        "~/.local/state/pnpm",
+        "~/.cache/uv"
       ]
     },
 
