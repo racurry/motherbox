@@ -1,11 +1,19 @@
 {
   "disableClaudeAiConnectors": false,
-  "deniedMcpServers": [
-
-  ],
+  "deniedMcpServers": [],
   "disableBundledSkills": false,
   "disableWorkflows": false,
   "disableRemoteControl": false,
   "syncClaudeAiSkills": true,
-  "enableArtifact": true
+  "enableArtifact": true,
+  "sandbox": {
+    "filesystem": {
+      "allowWrite": [
+        "~/.config/herdr-app",
+        "~/.config/herdr-app-windows",
+        "~/.config/chezmoi/chezmoistate.boltdb",
+        "~/.cache/motherbox"
+      ]
+    }
+  }
 }

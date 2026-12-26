@@ -27,7 +27,9 @@
       // 1Password SSH agent, for git signing and ssh.
       "allowUnixSockets": [
         "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock",
-        "/Users/aaron/.local/state/herdr-core/default/default.sock"
+        "/Users/aaron/.local/state/herdr-core/default/default.sock",
+        "~/.config/herdr-app/herdr-app.sock",
+        "~/.config/herdr-app-windows"
       ],
       "allowedDomains": [
         "github.com",
