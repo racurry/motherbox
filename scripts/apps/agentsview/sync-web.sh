@@ -18,6 +18,7 @@ for site in gemini-apps grok-web claude-ai chatgpt; do
     output=$(/usr/bin/timeout -k 30 10m \
         "$HOME/.local/bin/agentsview" source import --type "$site" --sync 2>&1)
     status=$?
+    output=${output//$'\r'/}    # progress lines end in carriage returns
     [ "$status" -ne 124 ] || output='timed out after 10 minutes'
     if [ "$status" -eq 0 ]; then
         /usr/bin/logger -t motherbox -p user.notice "motherbox: agentsview $site sync: $(tail -n 1 <<< "$output")"
