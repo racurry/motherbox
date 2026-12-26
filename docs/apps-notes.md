@@ -18,6 +18,82 @@ ssh-add -l
 generates from its SSH bookmarks. It pins each bookmarked host to one key, so
 SSH offers that key alone instead of trying every key in the agent.
 
+## AgentsView
+
+See [Using the AgentsView archive](agentsview.md) for search, agent integration, reporting and recovery.
+
+Open [AgentsView](http://eradicator.local:28080) from Steel on the home network.
+Away from home, use `http://the-eradicator:28080` over Tailscale. The server
+answers only to the names in `public_url` and `public_origins`, set by the
+chezmoi modifier, and to its IP addresses.
+AgentsView listens on all addresses, including loopback for Chrome imports.
+Anyone who can reach port 28080, including through Tailscale, can read and
+modify the archive without signing in. HTTP traffic on the LAN is unencrypted.
+
+Both personal Macs have the standalone CLI. Steel uses `[remote]` for
+supported reads such as `agentsview session search`. For server diagnostics
+from Steel, use `agentsview doctor memory --server http://eradicator.local:28080`.
+Run collection and maintenance commands on Eradicator.
+
+The personal mini’s `net.aaroncurry.motherbox.agentsview` LaunchAgent keeps
+the standalone server running during the login session. Chezmoi installs
+`~/.local/bin/agentsview` from the release URL and SHA-256 in
+`home/.chezmoiexternal.toml.tmpl`. Keep both values together when upgrading.
+Use `agentsview daemon status` on Eradicator to check the server.
+
+### Agent sessions
+
+Eradicator watches local sessions and pulls Steel’s supported session files
+over SSH every 15 minutes. The archive keeps its last copy while Steel is
+unreachable. Run `agentsview source sync --host steel` on Eradicator to pull
+immediately. Check `~/.agentsview/debug.log` for scheduled runs and SSH errors.
+
+AgentsView owns `~/.agentsview/config.toml`, including its private tokens.
+The chezmoi modifier in `home/private_dot_agentsview/modify_private_config.toml`
+on Eradicator enables local semantic search and Friction Log and
+adds the following entry when there are no remote hosts. Keep the
+host name stable because it prefixes imported IDs.
+
+```toml
+[[remote_hosts]]
+host = "steel"
+transport = "ssh"
+destination = "steel.local"
+interval = "15m"
+```
+
+### Web conversations
+
+Import official ChatGPT and Claude.ai conversation ZIPs through **Import
+conversations**. SSH collection excludes browser imports. Keep the original
+exports for recovery.
+
+For live imports, run `~/.local/bin/agentsview source chrome setup` on
+Eradicator, then restart the server with
+`launchctl kickstart -k gui/$(id -u)/net.aaroncurry.motherbox.agentsview`.
+In one Chrome profile, enable Developer mode at `chrome://extensions`,
+choose **Load unpacked**, and select
+`/Users/aaron/.agentsview/chrome/extension`. Keep Chrome running and signed
+in to Claude.ai, ChatGPT, Gemini and Grok. After CLI upgrades, repeat setup and reload the extension.
+
+In **Import conversations → ChatGPT**, save each project URL and include it
+alongside regular conversations in **Sync scope**. Claude.ai includes every
+accessible organization by default. The browser imports can open tabs.
+
+The `net.aaroncurry.motherbox.agentsview-web` LaunchAgent runs all four
+imports in sequence every hour. AgentsView accepts one Chrome sync at a
+time. Gemini and Grok use the CLI and have no manual sync button in the UI.
+Run `agentsview source import --type gemini-apps --sync` or substitute
+`grok-web` for Grok. To start a run and inspect the latest results on Eradicator:
+
+```sh
+launchctl kickstart gui/$(id -u)/net.aaroncurry.motherbox.agentsview-web
+log show --last 2h --predicate 'eventMessage CONTAINS "motherbox: agentsview"'
+```
+
+AgentsView has no schedule of its own for these imports. A site that takes
+longer than 10 minutes is stopped so the next hourly run can start.
+
 ## Airtable
 
 Get an API token

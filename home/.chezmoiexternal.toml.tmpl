@@ -1,0 +1,8 @@
+{{ if and (eq .profile "personal") (or (eq .machine "mini") (eq .machine "laptop")) -}}
+[".local/bin/agentsview"]
+    type = "archive-file"
+    url = "https://github.com/kenn-io/agentsview/releases/download/v0.53.0/agentsview_0.53.0_darwin_arm64.tar.gz"
+    path = "agentsview"
+    executable = true
+    checksum.sha256 = "26973f81c469094c9e9f3a436053c78751192c098e30b7523da0436f008b9d06"
+{{ end -}}

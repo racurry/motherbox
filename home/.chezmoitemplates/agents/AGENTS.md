@@ -1,5 +1,12 @@
 # Rules for agents
 
+## Understand the objective
+
+- Define success from the user's perspective, including the steps, prerequisites, and ongoing maintenance they will experience. Evaluate your solution against that definition.
+- Explicit requirements and corrections take precedence over inferred preferences, conventional defaults, and best practices. Prefer the simplest solution that satisfies them.
+- When corrected, reconsider the underlying assumption and every decision that depends on it.
+- When corrected repeatedly about the same objective, STOP. Restate the desired outcome from the user's perspective, identify your remaining assumptions, and ask for clarification. Wait for an answer before proposing alternatives or acting further on that objective.
+
 ## Writing READMEs and documentation
 
 - **Docs describe the system as it is, not the work you just did**

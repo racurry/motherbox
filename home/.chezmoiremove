@@ -25,3 +25,13 @@
 .config/herdr/plugins
 .config/herdr/plugins.json
 .local/bin/herdr
+
+{{ if and (eq .profile "personal") (eq .machine "laptop") }}
+# Only Eradicator runs the AgentsView Chrome native host.
+Library/Application Support/Google/Chrome/NativeMessagingHosts/io.kenn.agentsview.json
+.agentsview/chrome/host
+.agentsview/chrome/host.sock.lock
+{{ end }}
+
+# The nightly-maintenance agent runs on every machine.
+Library/LaunchAgents/net.aaroncurry.motherbox.mini-nightly-maintenance.plist

@@ -14,3 +14,7 @@ README.md
 {{ if ne (.profile | default "personal") "personal" }}
 .ssh/authorized_keys
 {{ end }}
+
+{{ if not (and (eq .profile "personal") (or (eq .machine "mini") (eq .machine "laptop"))) }}
+.agentsview
+{{ end }}

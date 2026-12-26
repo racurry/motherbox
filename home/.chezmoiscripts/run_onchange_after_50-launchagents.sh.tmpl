@@ -11,6 +11,10 @@
 # Game Mode off plist hash: {{ includeTemplate "Library/LaunchAgents/net.aaroncurry.motherbox.game-mode-off.plist.tmpl" . | sha256sum }}
 # SSH_AUTH_SOCK plist hash: {{ includeTemplate "Library/LaunchAgents/net.aaroncurry.motherbox.ssh-auth-sock.plist.tmpl" . | sha256sum }}
 {{ if and (eq .profile "personal") (eq .machine "mini") }}
+# AgentsView plist hash: {{ includeTemplate "Library/LaunchAgents/net.aaroncurry.motherbox.agentsview.plist.tmpl" . | sha256sum }}
+# AgentsView web plist hash: {{ includeTemplate "Library/LaunchAgents/net.aaroncurry.motherbox.agentsview-web.plist.tmpl" . | sha256sum }}
+# AgentsView CLI hash: {{ includeTemplate ".chezmoiexternal.toml.tmpl" . | sha256sum }}
+# AgentsView settings hash: {{ include "private_dot_agentsview/modify_private_config.toml" | sha256sum }}
 # Obsidian Sync plist hash: {{ includeTemplate "Library/LaunchAgents/net.aaroncurry.motherbox.obsidian-sync.plist.tmpl" . | sha256sum }}
 # Obsidian Sync runner hash: {{ include (joinPath .chezmoi.workingTree "scripts/apps/obsidian/sync.sh") | sha256sum }}
 {{ end }}
@@ -19,6 +23,8 @@ set -euo pipefail
 
 labels=(net.aaroncurry.motherbox.nightly-maintenance net.aaroncurry.motherbox.game-mode-off net.aaroncurry.motherbox.ssh-auth-sock)
 {{ if and (eq .profile "personal") (eq .machine "mini") }}
+labels+=(net.aaroncurry.motherbox.agentsview)
+labels+=(net.aaroncurry.motherbox.agentsview-web)
 labels+=(net.aaroncurry.motherbox.obsidian-sync)
 {{ end }}
 

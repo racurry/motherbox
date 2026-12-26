@@ -1,0 +1,22 @@
+# chezmoi:modify-template
+{{- $config := .chezmoi.stdin | fromToml -}}
+{{- if eq .machine "laptop" -}}
+  {{- $_ := unset $config "remote_hosts" -}}
+  {{- $_ := set $config "remote" (dict "url" "http://eradicator.local:28080" "allow_insecure_http" true) -}}
+{{- else -}}
+{{- $_ := unset $config "host" -}}
+{{- $_ := set $config "port" 28080 -}}
+{{- $_ := set $config "require_auth" false -}}
+{{- $_ := set $config "public_url" "http://eradicator.local:28080" -}}
+{{- /* AgentsView rejects API requests whose Host is not listed; these are the mini's Tailscale names. */ -}}
+{{- $_ := set $config "public_origins" (list "http://the-eradicator:28080" "http://the-eradicator.tail781e1e.ts.net:28080") -}}
+{{- if not (index $config "remote_hosts") -}}
+  {{- $_ := set $config "remote_hosts" (list (dict "host" "steel" "destination" "steel.local" "interval" "15m" "transport" "ssh")) -}}
+{{- end -}}
+{{- range $feature := list "vector" "friction" -}}
+  {{- $settings := index $config $feature | default dict -}}
+  {{- $_ := set $settings "enabled" true -}}
+  {{- $_ := set $config $feature $settings -}}
+{{- end -}}
+{{- end -}}
+{{ $config | toToml -}}

@@ -27,6 +27,7 @@
 - There is no house style, shared framework, or established pattern to conform to.  No need to survey `scripts/` for similar scripts or patterns to follow.
 - Write scripts in their primary language directly.  Bash scripts that are just thin wrappers around a multiline python string are hard to reason about and maintain.
 - All scripts should have a `-h`/`--help` describing purpose and usage. Run it once after writing it to prove the script works.
+- Report results and failures to the macOS system log: `logger -t motherbox -p user.notice "motherbox: <what happened>"`, or `-p user.error` for a failure. Read them back with `log show --predicate 'eventMessage CONTAINS "motherbox:"'`. Do not write log files or set `StandardOutPath`/`StandardErrorPath` in a LaunchAgent: nothing rotates them, so they grow until the disk fills.
 
 `./home` - **How to manage Chezmoi**
 
