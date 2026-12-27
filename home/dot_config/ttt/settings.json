@@ -105,7 +105,8 @@
   },
   "lsp": {
     "saveOnRename": false,
-    "hoverDelay": 500
+    "hoverDelay": 500,
+    "notifyAvailability": false
   },
   "autocomplete": {
     "enabled": true,
