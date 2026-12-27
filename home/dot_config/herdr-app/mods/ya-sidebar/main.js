@@ -12,7 +12,7 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, layout, props, run, theme, nextCommand, setShared } from "herdr";
+import { agents, layout, props, run, theme, nextCommand, shared, setShared, checking } from "herdr";
 
 // The pill is a count alone in a sidebar narrower than this with two tabs; each tab more needs this much more.
 const COMPACT_BELOW = 190, TAB_WIDTH = 55;
@@ -35,6 +35,8 @@ export function waiting(all) {
 export default class Sidebar extends View {
   init(_props, cx) {
     this.width = null;
+    // The tab bar draws a Files and a Changes button for each name in this list.
+    if (!checking() && shared("workspace.panels")?.length !== 0) setShared("workspace.panels", []);
     cx.spawn(async (cx) => {
       for (;;) {
         this.command(String(await nextCommand()).split(".").pop());

@@ -1,0 +1,7 @@
+{
+  "place": "none",
+  "title": "Right sidebar",
+  "palette": [
+    { "title": "Show or hide the right sidebar", "command": "ya-rightbar.toggle", "group": "Sidebar", "words": "right sidebar toggle pull requests" }
+  ]
+}

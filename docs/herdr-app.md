@@ -12,10 +12,12 @@ All of it lives in [`home/dot_config/herdr-app/`](../home/dot_config/herdr-app/)
 
 | Path | What it is |
 |---|---|
-| `layouts/ya-tabs.json` | The `ya-tabs` layout: Herdr's `main` with a tabbed sidebar and the mods below |
+| `layouts/ya-tabs.json` | The `ya-tabs` layout: Herdr's `main` with a tabbed sidebar, a right sidebar and the mods below |
 | `mods/ya-spaces/` | Spaces sidebar: every machine's spaces in one list, groups, per-repo icons and colors, a space menu, and the machines |
 | `mods/ya-worktree/` | Worktrunk branch prompt and removal confirmation for the Spaces sidebar |
 | `mods/ya-sidebar/` | The sidebar's tab strip, with a "needs you" pill while an agent is blocked, and the sidebar's commands |
+| `mods/ya-rightbar/` | The button that hides and shows the right sidebar |
+| `mods/ya-prs/` | The repo's open pull requests, in the right sidebar |
 | `mods/ya-status/` | Powerline status bar: agent, machine, folder, GitHub, git status, branch, git user |
 | `mods/t3-inbox/` | Agents inbox, from [JinJieBeWater/herdr-t3-inbox](https://github.com/JinJieBeWater/herdr-t3-inbox) |
 | `keys.json`, `settings.json`, `themes/` | Keys, personal settings, and themes |
@@ -73,7 +75,9 @@ How it works:
 
 ## The `ya-tabs` layout
 
-The work area is Herdr's own: the `sheet-tabs` tab bar, whose active tab joins the rounded `sheet` holding the panes, `sheet-pane` pane headers, and the Files and Changes panel. `sheet-tabs` finds the `sidebar`, `sheet-left-margin`, `panel` and `panel-body` nodes by id, so those ids stay. `ya-status` sits under the sheet.
+The work area is Herdr's own: the `sheet-tabs` tab bar, whose active tab joins the rounded `sheet` holding the panes, and `sheet-pane` pane headers. `sheet-tabs` finds the `sidebar` and `sheet-left-margin` nodes by id, so those ids stay. `ya-status` sits under the sheet.
+
+The Files and Changes panel is off: the layout has no `panel` node, and `ya-sidebar` keeps Herdr's shared `workspace.panels` list empty, which is what `sheet-tabs` reads to draw the two buttons. That list is shared by every layout on the computer, so Herdr's `main` has no Files and Changes buttons either.
 
 The layout uses the `godspeed` theme in light mode and `godspeed-dark` in dark mode. Each has two panel colors. `canvas` is the window background: it shows behind the tab bar, around the sheet and under `ya-status`, which paints no background of its own. `chrome` is the sidebar's color. The sidebar's blocks sit in `sidebar-card`, a rounded column inset 8px in the `sidebar` node, so the window background frames it.
 
@@ -97,7 +101,36 @@ The sidebar is tabbed: a `stack` under a block showing `ya-sidebar`, which draws
 | `cmd-shift-g` | Show all groups |
 | `cmd-ctrl-]`, `cmd-ctrl-[` | Next and previous stop of the group filter |
 | `cmd-alt-left` | Hide or show the sidebar |
+| `cmd-alt-right` | Hide or show the right sidebar |
 | `cmd-shift-f` | Search the spaces |
+
+### Right sidebar
+
+The `rightbar` node is a second sidebar on the window's right edge: `rightbar-card`, a rounded column like `sidebar-card`, holding the `rightbar-head` row and the `rightbar-blocks` column. Drag its left edge to resize it.
+
+`ya-rightbar` draws the button that hides and shows it, and takes the `ya-rightbar.toggle` command (`cmd-alt-right`, and "Show or hide the right sidebar" in the palette). One copy is in `rightbar-head`. A second is in `rightbar-restore`, a row at the right end of the tab bar that shows only while the sidebar is hidden. Beside it there, a `ya-prs` badge counts the repo's open pull requests; it shows nothing with none, and a click opens the sidebar. The command hides one and shows the other, so use it rather than `layout.toggle` on `rightbar`.
+
+To add something, add a block to `rightbar-blocks`'s `children` in `layouts/ya-tabs.json`:
+
+```json
+{ "id": "notes", "type": "block", "content": { "mod": "<mod folder>" } }
+```
+
+Blocks stack top to bottom with a line between them and share the height evenly; drag the line to resize them, or give a block a `size` (`{ "px": 200 }` or `{ "weight": 2 }`). A mod there paints the `chrome` color as its background, square to the edges, so the card's corners cut it.
+
+| Block | Shows |
+|---|---|
+| `prs` | `ya-prs`: the open pull requests of the repo the focused pane is in |
+
+### Pull requests (`ya-prs`)
+
+Lists the open pull requests of the repo the focused pane is in, and follows focus from pane to pane. Click one to open it in the browser.
+
+Each row shows the number, the title, the author and the branch. The dot is the PR's checks: red failed, yellow running, green passed, grey none. A draft, an approval or requested changes shows at the row's right.
+
+The list comes from `gh pr list` run in the pane's folder, on the pane's machine, so it needs `gh` installed and signed in there. On another machine it runs Homebrew's `/opt/homebrew/bin/gh`, since programs there start without a shell's `PATH`. It reloads when focus moves to another folder and once a minute while the window is active.
+
+Props: `within` names the layout node the copy sits in, and it loads only while that node shows. `badge: true` draws the count pill instead of the list, and a click on it shows the `opens` node and hides `within`.
 
 ### Sidebar commands (`ya-sidebar`)
 
