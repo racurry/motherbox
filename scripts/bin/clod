@@ -38,6 +38,7 @@ FLAGS = [
     "disableClaudeAiConnectors",
     "disableRemoteControl",
     "syncClaudeAiSkills",
+    "autoMemoryEnabled",
 ]
 WIDTH = max(len(f) for f in FLAGS)
 UNSET = object()
@@ -50,6 +51,7 @@ INIT_FLAGS = {
     "disableClaudeAiConnectors": False,
     "disableRemoteControl": False,
     "syncClaudeAiSkills": True,
+    "autoMemoryEnabled": True,
 }
 
 SCOPES = ("user", "project", "local")

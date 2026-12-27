@@ -19,6 +19,7 @@ chezmoi-status-better                          # Translate `chezmoi status` code
 clod                                           # Pick flags and connectors per project and local settings file
 clod set workflows true                        # Set one flag by any unambiguous fragment of its name
 clod unset workflows                           # Remove a flag so the user-level default applies
+clod set memory false                          # Turn off auto memory in this project
 clod deny slack linear                         # Deny claude.ai connectors in this project
 clod allow all                                 # Allow every claude.ai connector again
 clod init                                      # Write the standard flags and allow every claude.ai connector
