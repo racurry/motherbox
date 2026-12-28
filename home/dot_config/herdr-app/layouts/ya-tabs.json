@@ -316,6 +316,16 @@
                       "within": "rightbar"
                     }
                   }
+                },
+                {
+                  "id": "todo",
+                  "type": "block",
+                  "content": {
+                    "mod": "ya-todo",
+                    "props": {
+                      "within": "rightbar"
+                    }
+                  }
                 }
               ],
               "divider": {

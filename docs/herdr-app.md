@@ -18,6 +18,7 @@ All of it lives in [`home/dot_config/herdr-app/`](../home/dot_config/herdr-app/)
 | `mods/ya-sidebar/` | The sidebar's tab strip, with a "needs you" pill while an agent is blocked, and the sidebar's commands |
 | `mods/ya-rightbar/` | The button that hides and shows the right sidebar |
 | `mods/ya-prs/` | The repo's open pull requests, in the right sidebar |
+| `mods/ya-todo/` | The plan in the repo's `tasks/todo.md`, in the right sidebar |
 | `mods/ya-status/` | Powerline status bar: agent, machine, folder, GitHub, git status, branch, git user |
 | `mods/t3-inbox/` | Agents inbox, from [JinJieBeWater/herdr-t3-inbox](https://github.com/JinJieBeWater/herdr-t3-inbox) |
 | `keys.json`, `settings.json`, `themes/` | Keys, personal settings, and themes |
@@ -121,6 +122,7 @@ Blocks stack top to bottom with a line between them and share the height evenly;
 | Block | Shows |
 |---|---|
 | `prs` | `ya-prs`: the open pull requests of the repo the focused pane is in |
+| `todo` | `ya-todo`: the plan in `tasks/todo.md` of the repo the focused pane is in |
 
 ### Pull requests (`ya-prs`)
 
@@ -131,6 +133,21 @@ Each row shows the number, the title, the author and the branch. The dot is the 
 The list comes from `gh pr list` run in the pane's folder, on the pane's machine, so it needs `gh` installed and signed in there. On another machine it runs Homebrew's `/opt/homebrew/bin/gh`, since programs there start without a shell's `PATH`. It reloads when focus moves to another folder and once a minute while the window is active.
 
 Props: `within` names the layout node the copy sits in, and it loads only while that node shows. `badge: true` draws the count pill instead of the list, and a click on it shows the `opens` node and hides `within`.
+
+### Plan (`ya-todo`)
+
+Shows the plan an agent keeps in `tasks/todo.md` of the repo the focused pane is in, the file the `agent-skills` planning skills write. Each section lists its tasks and checkpoints: filled in when done, ringed when started or next, with a count of ticked steps on a started one. The row being worked on and any unfinished checkpoint list their open steps under them, a checkpoint's in the "needs you" color. The header counts finished tasks over a progress bar. Click a row to open the file.
+
+How the file is read:
+
+- The `#` heading is the plan's name.
+- A heading starting "Task" or "Checkpoint" is a row, and the checkboxes under it are its steps. The row is done when every step is ticked.
+- A checkbox straight under any other heading is a row itself, done when ticked, and the checkboxes indented under it are its steps.
+- Every other heading starts a section.
+
+It finds the repo with `git rev-parse --show-toplevel` in the pane's folder, on the pane's machine, and reads the file again every 3 seconds while the sidebar shows.
+
+Props: `within` names the layout node the copy sits in, and it reads only while that node shows. `file` is the path inside the repo, `tasks/todo.md` unless set.
 
 ### Sidebar commands (`ya-sidebar`)
 
