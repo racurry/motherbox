@@ -267,6 +267,16 @@ defaults write com.apple.screencapture show-thumbnail -bool false
 echo "Use PNG for screenshots"
 defaults write com.apple.screencapture type -string "png"
 
+if [[ -d /Applications/Shottr.app ]]; then
+	echo "Set Shottr area selector to Legacy"
+	if /usr/bin/open -g -b cc.ffitch.shottr shottr://settings/areaCustomGrabber/disable; then
+		logger -t motherbox -p user.notice "motherbox: requested Shottr Legacy area selector"
+	else
+		logger -t motherbox -p user.error "motherbox: failed to send Shottr Legacy area selector command"
+		echo "Warning: select Legacy in Shottr Settings > General > Area selector" >&2
+	fi
+fi
+
 echo "Set screensaver"
 defaults -currentHost write com.apple.screensaver moduleDict -dict \
 	path -string "/System/Library/Screen Savers/Flurry.saver" \

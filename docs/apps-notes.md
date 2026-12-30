@@ -313,12 +313,16 @@ Unofficial "readwise-enhanced" API server adds more functionality than official 
 
 ## Shottr
 
+When Shottr is installed, the [macOS preferences script](../scripts/utils/macos_prefs.sh) selects **General → Area selector → Legacy** using [Shottr’s settings URL](https://shottr.cc/kb/customareacapture). This can launch Shottr in the background.
+
+To set Legacy independently, run `open -g -b cc.ffitch.shottr shottr://settings/areaCustomGrabber/disable`.
+
 Make sure all of the default keyboard shortcuts are set up/turned off in macOS. System Preferences > Keyboard > Shortcuts
 
 ![Keyboard Shortcuts](assets/macos_screenshot_settings.png)
 
 1. Pull the license from 1Password and set it in Shottr.
-2. Update Shottr settings:
+2. Under **General → After screenshot**, enable **Save** and **Copy** and leave **Show** unchecked. Configure hotkeys as shown below.
 
 ![Shottr](assets/shottr_general.png)
 ![Shottr](assets/shottr_hotkeys.png)
