@@ -285,6 +285,22 @@ git clone https://github.com/BelfrySCAD/BOSL2.git ~/OpenSCAD/Libraries/BOSL2
 git -C ~/OpenSCAD/Libraries/BOSL2 pull # update BOSL2
 ```
 
+## OrbStack
+
+On personal Macs the 2 AM maintenance job uses the local OrbStack socket.
+It skips cleanup when the socket is absent. Running containers, volumes
+and host folders are preserved. OrbStack manages build cache.
+
+- Exited containers are removed 45 days after they stop. Keep durable data
+  in a volume or host folder because removal discards the writable layer.
+- Dangling images are pruned nightly. Other unreferenced images and unused
+  networks qualify 30 days after creation, even if used recently.
+
+Run `scripts/apps/orbstack/prune.py` to list eligible containers and preview
+the Docker commands. Docker determines the exact image and network list
+when you run with `--apply`. Adjust the day limits in that script.
+Check results with `log show --last 1d --predicate 'eventMessage CONTAINS "motherbox: orbstack"'`.
+
 ## Orca
 
 In **Settings → General → Workspace**:
