@@ -125,5 +125,8 @@
   },
   "plugins": {
     "selectionStyle": "invert"
+  },
+  "formatters": {
+    "md": "mdformat -"
   }
 }

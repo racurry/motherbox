@@ -382,6 +382,14 @@ ttt has no autosave setting. The `autosave` plugin in [`home/dot_config/ttt/plug
 
 ttt has no mode that renders Markdown while you type. `Toggle Markdown Preview` (or the preview icon beside the tab bar's ⋮ menu) swaps the tab between source and a rendered view; the rendered view shows unsaved edits and is read-only. Source view styles headings, bold and italic through the theme.
 
+### Markdown formatting
+
+`formatters.md` in `settings.json` runs `mdformat -` on the buffer. Press Ctrl+L F, or run `Format Document (External Formatter)` from the command palette. It aligns table columns, normalizes list markers and spacing, and leaves line breaks in prose alone.
+
+- `mdformat` comes from [`home/dot_config/mise/config.toml`](../home/dot_config/mise/config.toml), installed with `mdformat-gfm` (tables, task lists) and `mdformat-frontmatter`. ttt finds it on the `PATH` of the shell that launched it.
+- `editor.formatOnSave` stays `false`. With the `autosave` plugin it would reformat a table a second after every pause in typing.
+- To format another file type, add its extension to `formatters`. The command reads the buffer on stdin and writes the result to stdout; `{file}` expands to the file path.
+
 ### Integrated terminal
 
 ttt has no setting that removes its integrated terminal. [`home/dot_config/ttt/keybindings.json`](../home/dot_config/ttt/keybindings.json) clears its shortcuts (toggle, fullscreen, new terminal tab) so it never opens by accident; an entry with an empty `key` unbinds a command. The bottom panel still carries a Terminal tab, and the terminal commands stay in the menus and command palette.
