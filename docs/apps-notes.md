@@ -366,6 +366,22 @@ terminal, then run the script. `mother setup` does not run it.
 
 [`home/dot_config/ttt/settings.json`](../home/dot_config/ttt/settings.json) is the whole file as ttt writes it: every option, in ttt's key order. ttt saves all of its settings, defaults included, whenever one is changed inside the app (Language Tools, the options menu, the settings view), so a shorter file would show as drift after the first in-app change. After changing a setting in ttt, run `chezmoi add ~/.config/ttt/settings.json`.
 
+### Word wrap
+
+Soft wrapping is off everywhere. ttt turns it on for Markdown by default through `editor.languageOverrides.markdown.wordWrap`, so `settings.json` sets both that and `editor.wordWrap` to `false`. `Toggle Word Wrap` in the command palette flips it for the session.
+
+### Autosave
+
+ttt has no autosave setting. The `autosave` plugin in [`home/dot_config/ttt/plugins/autosave/`](../home/dot_config/ttt/plugins/autosave/) saves the active file one second after typing stops; change `DELAY_MS` in `init.lua` to adjust.
+
+- ttt's `file.save` command acts on the active tab only. A file left with unsaved edits by switching tabs is saved on returning to its tab.
+- Untitled buffers are never saved, since saving one opens a Save As dialog.
+- ttt asks to approve the plugin's permissions the first time it loads.
+
+### Markdown
+
+ttt has no mode that renders Markdown while you type. `Toggle Markdown Preview` (or the preview icon beside the tab bar's ⋮ menu) swaps the tab between source and a rendered view; the rendered view shows unsaved edits and is read-only. Source view styles headings, bold and italic through the theme.
+
 ### Integrated terminal
 
 ttt has no setting that removes its integrated terminal. [`home/dot_config/ttt/keybindings.json`](../home/dot_config/ttt/keybindings.json) clears its shortcuts (toggle, fullscreen, new terminal tab) so it never opens by accident; an entry with an empty `key` unbinds a command. The bottom panel still carries a Terminal tab, and the terminal commands stay in the menus and command palette.

@@ -1,0 +1,14 @@
+{
+  "name": "autosave",
+  "displayName": "Autosave",
+  "description": "Saves the active file a moment after you stop typing",
+  "version": "1.0.0",
+  "entry": "init.lua",
+  "api": 1,
+  "permissions": {
+    "commands": true,
+    "editor.read": true,
+    "events.editor": true,
+    "events.file": true
+  }
+}

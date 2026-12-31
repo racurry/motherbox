@@ -31,14 +31,14 @@
     },
     "tabSize": 4,
     "insertSpaces": true,
-    "wordWrap": true,
+    "wordWrap": false,
     "wordWrapColumn": 0,
     "wordWrapBreak": "word",
     "indentGuides": false,
     "scrollLines": 0,
     "languageOverrides": {
       "markdown": {
-        "wordWrap": true
+        "wordWrap": false
       }
     },
     "mergeConflictView": "two-column",
