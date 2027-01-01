@@ -23,6 +23,7 @@
     "cmd-shift-b": "ya-sidebar.swap",
     "cmd-n": "space.new",
     "cmd-p": "mod.open:picker",
+    "cmd-shift-e": "mod.open:ya-code",
     "cmd-,": "app.settings",
     "cmd-shift-enter": "pane.zoom",
     "cmd-alt-up": "pane.go:up",

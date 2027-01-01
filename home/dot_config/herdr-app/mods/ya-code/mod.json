@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "VS Code",
+  "overlay": { "kind": "window", "frame": "none", "width": 1, "height": 1 },
+  "palette": [
+    { "title": "Open space in VS Code", "command": "mod.open", "args": { "name": "ya-code" }, "group": "Space", "words": "vscode code editor folder repo directory" }
+  ]
+}

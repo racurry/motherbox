@@ -20,6 +20,7 @@ All of it lives in [`home/dot_config/herdr-app/`](../home/dot_config/herdr-app/)
 | `mods/ya-prs/` | The repo's open pull requests, in the right sidebar |
 | `mods/ya-todo/` | The plan in the repo's `tasks/todo.md`, in the right sidebar |
 | `mods/ya-status/` | Powerline status bar: agent, machine, folder, GitHub, git status, branch, git user |
+| `mods/ya-code/` | Opens the shown space's folder in VS Code |
 | `mods/t3-inbox/` | Agents inbox, from [JinJieBeWater/herdr-t3-inbox](https://github.com/JinJieBeWater/herdr-t3-inbox) |
 | `keys.json`, `settings.json`, `themes/` | Keys, personal settings, and themes |
 
@@ -104,6 +105,7 @@ The sidebar is tabbed: a `stack` under a block showing `ya-sidebar`, which draws
 | `cmd-alt-left` | Hide or show the sidebar |
 | `cmd-alt-right` | Hide or show the right sidebar |
 | `cmd-shift-f` | Search the spaces |
+| `cmd-shift-e` | Open the shown space's folder in VS Code |
 
 ### Right sidebar
 
@@ -219,6 +221,12 @@ The sidebar runs Worktrunk in a terminal tab so it can show approval prompts and
 | `ya-spaces.group-next`, `ya-spaces.group-prev`, `ya-spaces.group-all`, `ya-spaces.group-1` to `ya-spaces.group-9`, `ya-spaces.find` | The same as the `ya-sidebar` commands of those names, but only while a spaces list shows |
 
 The mod's overlays (group filter, group menu, machine menu, machines popup, group dialog, space menu, icon dialog) are modes of the same mod, picked by `props()`. Opened with no mode, as `mod.open` does, it is the group filter.
+
+## VS Code (`ya-code`)
+
+The VS Code button at the right end of the tab bar, `cmd-shift-e`, or "Open space in VS Code" in the palette opens the shown space's folder in VS Code: the repo its first terminal is in, else that terminal's folder. A space on another machine opens over VS Code's Remote SSH, which needs the machine's name to be an ssh host.
+
+The button is the `code` block in `tab-row`, a copy with props `{"button": true}`. The key and the palette entry run `mod.open:ya-code`, which starts a copy with no props that runs `code` and closes itself.
 
 ## Status bar (`ya-status`)
 

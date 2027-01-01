@@ -146,6 +146,20 @@
               "window_drag": true
             },
             {
+              "id": "code",
+              "type": "block",
+              "content": {
+                "mod": "ya-code",
+                "props": {
+                  "button": true
+                }
+              },
+              "size": {
+                "px": 36
+              },
+              "window_drag": true
+            },
+            {
               "id": "rightbar-restore",
               "type": "row",
               "children": [
